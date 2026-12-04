@@ -1,6 +1,6 @@
 # Satzkraft · Berlin Neon
 
-Aktuelle App: [satzkraft.netlify.app](https://satzkraft.netlify.app/) · Webversion v0.41.2
+Aktuelle App: [satzkraft.netlify.app](https://satzkraft.netlify.app/) · Webversion v0.41.3
 
 Satzkraft ist eine deutschsprachige Krafttrainings-PWA ohne Konto. Programme und Trainingsdaten bleiben lokal im Browser. Der frühere API-Coach ist entfernt; „ChatGPT & Co.“ erzeugt weiterhin lokal einen Text für eine vom Nutzer gewählte externe KI. Lokal läuft die App ohne Kompilierung über einen statischen Server aus der erzeugten `index.html`; entwickelt wird unter `src/`. Für die Veröffentlichung wird eine feste Positivliste nach `dist/` kopiert.
 

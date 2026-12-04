@@ -20,6 +20,7 @@ function showModal(title,msg,btns,returnTo){
  var m=document.getElementById("modal");m.innerHTML=h+'</div></div>';openModalSurface(m,null,returnTo);
 }
 var VERSION_HISTORY=[
+ {version:"v0.41.3",date:"04.12.2026",changes:["Die Satzpause läuft beim Tippen im Hintergrund. Nach dem Schließen der Tastatur erscheint die verbleibende Zeit.","Der Abstand zwischen Kategorie und Übungstitel bleibt beim Trainingsstart gleich.","Der gewählte Tab in der Fußleiste hat eine abgerundete neongrüne Markierung."]},
  {version:"v0.41.2",date:"04.12.2026",changes:["Die Wochenbalken füllen sich in Satzkraft-Neongrün.","Training, Pläne und Aktivität teilen sich eine feste Menüleiste am unteren Bildschirmrand."]},
  {version:"v0.41.1",date:"04.12.2026",changes:["Die Wochenbalken zeigen den Trainingsfortschritt in Grün. Eine Kontur markiert die gewählte Woche.","Beim Auf- und Zuklappen einer Übung bleiben die benachbarten Satzzeilen ruhig. Die Fußleiste in Pläne und Aktivität bleibt beim Scrollen am unteren Rand.","Die Web-App verweist für den Home-Bildschirm auf das aktuelle SK-Signet."]},
  {version:"v0.41.0",date:"04.12.2026",changes:["Berlin Neon bündelt Training, Pläne und Aktivität. Beim ersten Öffnen zeigt dir Satzkraft den aktiven Plan und die gespeicherten Trainingswerte auf diesem Gerät.","Unter Aktivität kannst du deine Workouts nach Zeitraum und Trainingsplan filtern und als detailliertes PDF exportieren."]},

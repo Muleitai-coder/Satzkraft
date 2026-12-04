@@ -10,7 +10,8 @@ function signalWorkoutTimer(pattern){
 function focusRest(exid){
  var card=document.getElementById("card-"+exid);if(!card)return;
  if(document.body.classList.contains("rest-lock")){card.classList.add("rest-focus");return;}
- var rect=card.getBoundingClientRect(),viewport=window.innerHeight||document.documentElement.clientHeight;if(rect.top<0||rect.bottom>viewport)card.scrollIntoView({block:"nearest",behavior:"auto"});
+ var rect=card.getBoundingClientRect(),viewport=window.innerHeight||document.documentElement.clientHeight;
+ if(!setKeyboardOpen&&(rect.top<0||rect.bottom>viewport))card.scrollIntoView({block:"nearest",behavior:"auto"});
  document.body.classList.add("rest-lock");
  card.classList.add("rest-focus");
 }
@@ -252,14 +253,24 @@ function maybeAskDone(){
  },DONE_PROMPT_DELAY);
 }
 function autoStop(reason){if(typeof localWriteBlocked==="function"&&localWriteBlocked())return false;if(!S.workout||storageErrorShown)return;var programId=S.active;if(stopWorkout(true)===false)return;showModal("Training automatisch beendet",reason,[{label:"OK",cls:"primary",action:function(){continuePostWorkoutFlow(programId);}}]);}
-// A fixed footer follows the layout viewport. A software keyboard can shrink
-// and pan only the visual viewport. Keep normal pinch zoom under user control.
+// In Safari the keyboard shrinks the visual viewport. A native web view can
+// resize the layout viewport too, so remember its height before set entry.
+var restLayoutHeight=0,restLayoutWidth=0,setKeyboardOpen=false;
 function syncRestViewport(){
  var viewport=window.visualViewport;
  if(!viewport)return;
+ var layout=document.documentElement,field=document.activeElement;
+ var editingSet=!!(field&&field.dataset&&field.dataset.setKind);
+ if(!restLayoutHeight||restLayoutWidth!==layout.clientWidth||(!editingSet&&!setKeyboardOpen)){
+  restLayoutHeight=layout.clientHeight;restLayoutWidth=layout.clientWidth;
+ }
+ var fullHeight=window.matchMedia("(pointer: coarse)").matches?Math.max(layout.clientHeight,restLayoutHeight):layout.clientHeight;
+ // Exclude small changes from browser chrome and compensate for pinch zoom.
+ setKeyboardOpen=!!(editingSet||setKeyboardOpen)&&fullHeight-viewport.height*viewport.scale>100;
  var bar=document.getElementById("bar");
- var inset=restPhase && Math.abs(viewport.scale-1)<0.01
-  ? Math.max(0,Math.round(document.documentElement.clientHeight-viewport.height-viewport.offsetTop))
+ bar.hidden=setKeyboardOpen&&(restPhase==="countdown"||restPhase==="set");
+ var inset=restPhase&&!bar.hidden&&Math.abs(viewport.scale-1)<0.01
+  ? Math.max(0,Math.round(layout.clientHeight-viewport.height-viewport.offsetTop))
   : 0;
  var current=bar.style.getPropertyValue("--rest-viewport-inset");
  if(inset && current!==inset+"px")bar.style.setProperty("--rest-viewport-inset",inset+"px");
@@ -268,6 +279,8 @@ function syncRestViewport(){
 if(window.visualViewport){
  window.visualViewport.addEventListener("resize",syncRestViewport);
  window.visualViewport.addEventListener("scroll",syncRestViewport);
+ document.addEventListener("focusin",syncRestViewport);
+ document.addEventListener("focusout",function(){requestAnimationFrame(syncRestViewport);});
 }
 function renderBar(){
  var bar=document.getElementById("bar"),w=S.workout,h="";

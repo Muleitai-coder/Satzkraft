@@ -765,8 +765,7 @@ test('keeps training cards focused with a group heading and menu actions', () =>
   assert.match(html, /Scheibenrechner',cls:"menu"/);
   assert.match(cardSource, /class="cardtools"[^;]*data-exmenu=[^;]*collapseBtn/, 'Menü und Einklappen gehören in eine gemeinsame Werkzeugzeile');
   assert.doesNotMatch(cardSource, /class="exdoneactions"/);
-  assert.match(html, /\.cardtop\{display:flex;align-items:flex-start/);
-  assert.match(html, /\.cardtop \.exnamelink\{margin:-6px 0\}/);
+  assert.match(cardSource, /<h3 class="exname"><button type="button" class="exnamelink" data-workout-detail=/);
   assert.match(html, /\.sharebtn \.ico\{width:11px;height:11px\}/);
 });
 

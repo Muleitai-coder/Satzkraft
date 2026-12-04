@@ -1,4 +1,4 @@
-var CACHE = "satzkraft-v0.41.2-berlin-neon";
+var CACHE = "satzkraft-v0.41.3-berlin-neon";
 var ASSETS = ["./vendor/jspdf.umd.min.js", "./vendor/LICENSE-jsPDF.txt", "./fonts/hanken-grotesk-pdf.ttf", "./fonts/OFL-Hanken-Grotesk.txt", "./index.html", "./js/progression.js", "./manifest.json", "./icon-192.png?v=berlin-neon-1", "./icon-512.png?v=berlin-neon-1", "./uebungen.json", "./fonts/hanken-grotesk-latin.woff2", "./fonts/jetbrains-mono-latin.woff2", "./programme/gym-ganzkoerper-beginner.json", "./programme/gym-ganzkoerper-fortgeschritten.json", "./programme/calisthenics-einstieg.json", "./programme/hybrid-gym-calisthenics.json", "./brand/logo-horizontal.svg", "./brand/logo-horizontal-acid.svg", "./brand/logo-horizontal-paper.svg", "./brand/symbol.svg", "./brand/symbol-acid.svg", "./brand/symbol-paper.svg", "./brand/symbol-small.svg", "./brand/symbol-small-acid.svg", "./brand/symbol-small-paper.svg", "./favicon.ico", "./favicon.svg", "./favicon-16.png", "./favicon-32.png", "./apple-touch-icon-180.png?v=berlin-neon-1"];
 var APP_SCOPE = self.registration && self.registration.scope ? self.registration.scope : new URL("./", location.href).href;
 

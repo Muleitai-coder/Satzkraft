@@ -62,7 +62,7 @@ test('Verspätetes Plus verlängert keine bereits abgelaufene Satzpause',()=>{
   assert.equal(f.c.restPhase,'set');
 });
 
-test('Pausenleiste folgt sichtbarer Höhe und Verschiebung bei Tastatur und Scrollen',()=>{
+test('Pausenleiste folgt dem sichtbaren Ausschnitt außerhalb der Satzwerteingabe',()=>{
   const f=timerFixture();
   f.c.renderBar();
   const inset=()=>parseFloat(f.barStyles.get('--rest-viewport-inset')||0);
@@ -73,6 +73,52 @@ test('Pausenleiste folgt sichtbarer Höhe und Verschiebung bei Tastatur und Scro
   f.viewport.height=800;f.viewport.offsetTop=0;
   f.viewportEvents.get('resize')?.();
   assert.equal(inset(),0);
+});
+
+test('Wdh und kg lassen bei offener Tastatur nur das Eingabefeld sichtbar',()=>{
+  const f=timerFixture(), doc=f.c.document;
+  f.viewport.height=800;
+  f.c.renderBar();
+  doc.activeElement={dataset:{setKind:'rep'}};
+  f.documentEvents.get('focusin')();
+  assert.equal(f.bar.hidden,false);
+  f.viewport.height=480;f.viewport.offsetTop=270;
+  f.viewportEvents.get('resize')();
+  assert.equal(f.bar.hidden,true);
+  assert.equal(f.barStyles.has('--rest-viewport-inset'),false);
+  doc.activeElement={dataset:{setKind:'wt'}};f.documentEvents.get('focusin')();
+  assert.equal(f.bar.hidden,true);
+  f.advance(4000);f.tick();
+  assert.equal(f.count.textContent,'0:06');
+  f.viewport.height=800;f.viewport.offsetTop=0;
+  f.viewportEvents.get('resize')();
+  assert.equal(f.bar.hidden,false); // Keyboard dismissed with the field still focused.
+  assert.equal(f.c.restEnd,110000);
+});
+
+test('bei verkleinerter WebView läuft die Pause verdeckt bis zum nächsten Satz',()=>{
+  const f=timerFixture(),doc=f.c.document;
+  f.viewport.height=800;f.c.renderBar();
+  doc.activeElement={dataset:{setKind:'wt'}};f.documentEvents.get('focusin')();
+  doc.documentElement.clientHeight=f.viewport.height=480;
+  f.viewportEvents.get('resize')();
+  assert.equal(f.bar.hidden,true);
+  f.advance(10500);f.tick();
+  assert.equal(f.c.restPhase,'set');
+  assert.equal(f.bar.hidden,true);
+  doc.activeElement=null;f.documentEvents.get('focusout')();
+  assert.equal(f.bar.hidden,true);
+  doc.documentElement.clientHeight=f.viewport.height=800;f.viewportEvents.get('resize')();
+  assert.equal(f.bar.hidden,false);
+  assert.match(f.bar.innerHTML,/Satz 2 eintragen/);
+});
+
+test('Pinch-Zoom bei fokussiertem Satzfeld lässt die Pausenleiste bedienbar',()=>{
+  const f=timerFixture();
+  f.c.document.activeElement={dataset:{setKind:'rep'}};
+  f.viewport.height=400;f.viewport.scale=2;
+  f.c.renderBar();
+  assert.equal(f.bar.hidden,false);
 });
 
 test('Scrollen holt einen verzögerten Tick nach und überspringt wiederholte Scrollereignisse',()=>{

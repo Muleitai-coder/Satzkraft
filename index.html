@@ -1192,12 +1192,15 @@ html[data-theme="light"] .brand .brand-light{display:block}
 /* All three tabs share this viewport anchor, outside the scrolling pages. */
 .appnav{position:fixed;left:0;right:0;bottom:0;z-index:86;background:var(--bg);border-top:1px solid var(--hair);padding:0 var(--page-right) env(safe-area-inset-bottom) var(--page-left)}
 .appnav-inner{display:flex;max-width:528px;margin:0 auto;height:var(--appnav-height)}
-.appnav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:var(--space-1);background:transparent;color:var(--muted);cursor:pointer}
+.appnav button{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;flex-direction:column;flex:1;min-width:0;min-height:56px;gap:var(--space-1);border:0;border-radius:var(--radius-control);background:transparent;color:var(--muted);cursor:pointer}
 .appnav .ico{width:21px;height:21px}
-.appnav button{position:relative;flex:1;min-width:0;min-height:56px;border:0}
+.appnav button::after{content:"";position:absolute;z-index:-1;pointer-events:none;inset-block:var(--space-2);inset-inline:0;margin-inline:auto;width:min(6rem,calc(100% - var(--space-2)));border-radius:999px}
 .appnav [aria-current="page"]{color:var(--accent-mark)}
 .appnav [aria-current="page"]:before{content:"";position:absolute;top:0;width:28px;height:2px;background:currentColor}
-.appnav button:hover{background:var(--panel)}
+.appnav [aria-current="page"]::after,.appnav button:active::after{background:var(--accg)}
+@media (hover:hover) and (pointer:fine){
+ .appnav button:not([aria-current]):not(:active):hover::after{background:var(--panel)}
+}
 body:not(.training):not(.correcting) #bar{bottom:calc(var(--appnav-height) + env(safe-area-inset-bottom));padding-bottom:10px}
 body:not(.training):not(.correcting) #app>.wrap{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 @media screen{
@@ -1649,18 +1652,19 @@ body{overflow-x:clip}
 .exrowd,.cardtop{display:grid;grid-template-columns:24px minmax(0,1fr) 88px;column-gap:var(--space-2);row-gap:0;align-items:start}
 .exrowd:hover{transform:none}
 .exrowd .rowmain,.cardheading{display:contents}
-.exrowd>.exercise-index,.cardtop>.exercise-index{grid-column:1;grid-row:1}
-.exrowd .rowcat,.cardtop .cardcat{grid-column:2;grid-row:1;display:flex;align-items:center;min-height:44px;margin:0;font:600 var(--type-secondary-size)/var(--type-secondary-line) var(--font);letter-spacing:normal;text-transform:none}
+.exrowd>.exercise-index,.cardtop>.exercise-index{grid-column:1;grid-row:1;min-height:var(--space-8);width:auto}
+.exrowd .rowcat,.cardtop .cardcat{grid-column:2;grid-row:1;display:flex;align-items:center;min-height:var(--space-8);margin:0;font:600 var(--type-secondary-size)/var(--type-secondary-line) var(--font);letter-spacing:normal;text-transform:none}
 .exrowd .rowname{grid-column:1/-1;grid-row:2;margin:0;padding:var(--space-1) 0;min-height:44px;display:flex;align-items:center;font:var(--type-item-title);white-space:normal;overflow-wrap:anywhere}
 .exrowd .rowpresc{grid-column:1/-1;grid-row:3;margin:0;font:var(--type-secondary);white-space:normal}
 .row-toggle{grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;justify-content:center;position:relative;width:44px;height:44px;color:var(--muted)}
 .row-toggle>.ico,.cardcollapse .ico,.cardexpand .ico{width:18px;height:18px}
 .row-toggle>.ico{transform:rotate(-90deg)}
 .row-toggle .row-done{position:absolute;right:44px;top:0;display:grid;place-items:center;width:44px;height:44px;color:var(--acc)}
-.cardtop .cardtools{grid-column:3;grid-row:1;width:88px;justify-content:flex-end;margin:0}
-.cardtop .cardtools>*{width:44px;height:44px;min-width:44px;margin:0;padding:0}
+/* Extend the header actions into the card padding so their hit areas end above the title. */
+.cardtop .cardtools{grid-column:3;grid-row:1;align-self:center;width:88px;justify-content:flex-end;margin:calc(var(--space-8) - var(--touch-target)) 0 0}
+.cardtop .cardtools>*{width:var(--touch-target);height:var(--touch-target);min-width:var(--touch-target);margin:0;padding:calc(var(--touch-target) - var(--space-8)) 0 0}
 .cardtop .exhead{grid-column:1/-1;grid-row:2;min-width:0}
-.cardtop .exnamelink{margin:0;padding:var(--space-1) 0;min-height:44px;font:var(--type-item-title)}
+.cardtop .exnamelink{align-items:flex-start;margin:0;padding:0;min-width:var(--touch-target);min-height:var(--touch-target);max-width:100%;overflow-wrap:anywhere;font:var(--type-item-title)}
 .excompact{display:grid;grid-template-columns:24px minmax(0,1fr) 44px 44px;column-gap:var(--space-2);align-items:start}
 .excompact>.exercise-index{grid-column:1;grid-row:1}
 .excompactname{grid-column:2;grid-row:1;align-self:center;min-width:0;font:var(--type-item-title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1741,14 +1745,11 @@ body.training .ex{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 112px)}
 .setup-choice small,.setup-explainer span,.setupbox .libnote{font:var(--type-secondary)}
 .setupbox .setup-progress{flex-wrap:wrap}
 
-/* Preview headers are denser; the live set layout keeps its existing geometry. */
+/* Keep the narrower numbering column for previews. */
 .exrowd,body:not(.training):not(.correcting) .cardtop{grid-template-columns:20px minmax(0,1fr) 88px;column-gap:var(--space-1);position:relative}
-.exrowd>.exercise-index,.exrowd .rowcat,body:not(.training):not(.correcting) .cardtop>.exercise-index,body:not(.training):not(.correcting) .cardtop .cardcat{min-height:32px;width:auto}
 .exrowd .rowname{min-height:24px;padding:0}
 .exrowd .rowpresc{margin-top:var(--space-1)}
 .exrowd .row-toggle{grid-area:auto;position:absolute;right:var(--space-4);top:10px}
-body:not(.training):not(.correcting) .cardtop .cardtools{grid-area:auto;position:absolute;right:0;top:-6px}
-body:not(.training):not(.correcting) .cardtop .exnamelink{display:inline-flex;align-items:flex-start;min-height:var(--touch-target);padding:0}
 
 /* Berlin Neon: action and selection in Acid, secondary wayfinding in Violet. */
 .page-head:after{content:"";position:absolute;left:var(--page-left);bottom:-1px;width:var(--space-8);height:2px;background:var(--accent-mark)}
@@ -1893,7 +1894,7 @@ var DEFAULT_PROGRAM={
  ]
 };
 
-var APP_VERSION="0.41.2";
+var APP_VERSION="0.41.3";
 
 var KEY="cali-plan-v3";
 var DATA_SCHEMA_VERSION=5;
@@ -3425,6 +3426,7 @@ function showModal(title,msg,btns,returnTo){
  var m=document.getElementById("modal");m.innerHTML=h+'</div></div>';openModalSurface(m,null,returnTo);
 }
 var VERSION_HISTORY=[
+ {version:"v0.41.3",date:"04.12.2026",changes:["Die Satzpause läuft beim Tippen im Hintergrund. Nach dem Schließen der Tastatur erscheint die verbleibende Zeit.","Der Abstand zwischen Kategorie und Übungstitel bleibt beim Trainingsstart gleich.","Der gewählte Tab in der Fußleiste hat eine abgerundete neongrüne Markierung."]},
  {version:"v0.41.2",date:"04.12.2026",changes:["Die Wochenbalken füllen sich in Satzkraft-Neongrün.","Training, Pläne und Aktivität teilen sich eine feste Menüleiste am unteren Bildschirmrand."]},
  {version:"v0.41.1",date:"04.12.2026",changes:["Die Wochenbalken zeigen den Trainingsfortschritt in Grün. Eine Kontur markiert die gewählte Woche.","Beim Auf- und Zuklappen einer Übung bleiben die benachbarten Satzzeilen ruhig. Die Fußleiste in Pläne und Aktivität bleibt beim Scrollen am unteren Rand.","Die Web-App verweist für den Home-Bildschirm auf das aktuelle SK-Signet."]},
  {version:"v0.41.0",date:"04.12.2026",changes:["Berlin Neon bündelt Training, Pläne und Aktivität. Beim ersten Öffnen zeigt dir Satzkraft den aktiven Plan und die gespeicherten Trainingswerte auf diesem Gerät.","Unter Aktivität kannst du deine Workouts nach Zeitraum und Trainingsplan filtern und als detailliertes PDF exportieren."]},
@@ -3565,7 +3567,8 @@ function signalWorkoutTimer(pattern){
 function focusRest(exid){
  var card=document.getElementById("card-"+exid);if(!card)return;
  if(document.body.classList.contains("rest-lock")){card.classList.add("rest-focus");return;}
- var rect=card.getBoundingClientRect(),viewport=window.innerHeight||document.documentElement.clientHeight;if(rect.top<0||rect.bottom>viewport)card.scrollIntoView({block:"nearest",behavior:"auto"});
+ var rect=card.getBoundingClientRect(),viewport=window.innerHeight||document.documentElement.clientHeight;
+ if(!setKeyboardOpen&&(rect.top<0||rect.bottom>viewport))card.scrollIntoView({block:"nearest",behavior:"auto"});
  document.body.classList.add("rest-lock");
  card.classList.add("rest-focus");
 }
@@ -3807,14 +3810,24 @@ function maybeAskDone(){
  },DONE_PROMPT_DELAY);
 }
 function autoStop(reason){if(typeof localWriteBlocked==="function"&&localWriteBlocked())return false;if(!S.workout||storageErrorShown)return;var programId=S.active;if(stopWorkout(true)===false)return;showModal("Training automatisch beendet",reason,[{label:"OK",cls:"primary",action:function(){continuePostWorkoutFlow(programId);}}]);}
-// A fixed footer follows the layout viewport. A software keyboard can shrink
-// and pan only the visual viewport. Keep normal pinch zoom under user control.
+// In Safari the keyboard shrinks the visual viewport. A native web view can
+// resize the layout viewport too, so remember its height before set entry.
+var restLayoutHeight=0,restLayoutWidth=0,setKeyboardOpen=false;
 function syncRestViewport(){
  var viewport=window.visualViewport;
  if(!viewport)return;
+ var layout=document.documentElement,field=document.activeElement;
+ var editingSet=!!(field&&field.dataset&&field.dataset.setKind);
+ if(!restLayoutHeight||restLayoutWidth!==layout.clientWidth||(!editingSet&&!setKeyboardOpen)){
+  restLayoutHeight=layout.clientHeight;restLayoutWidth=layout.clientWidth;
+ }
+ var fullHeight=window.matchMedia("(pointer: coarse)").matches?Math.max(layout.clientHeight,restLayoutHeight):layout.clientHeight;
+ // Exclude small changes from browser chrome and compensate for pinch zoom.
+ setKeyboardOpen=!!(editingSet||setKeyboardOpen)&&fullHeight-viewport.height*viewport.scale>100;
  var bar=document.getElementById("bar");
- var inset=restPhase && Math.abs(viewport.scale-1)<0.01
-  ? Math.max(0,Math.round(document.documentElement.clientHeight-viewport.height-viewport.offsetTop))
+ bar.hidden=setKeyboardOpen&&(restPhase==="countdown"||restPhase==="set");
+ var inset=restPhase&&!bar.hidden&&Math.abs(viewport.scale-1)<0.01
+  ? Math.max(0,Math.round(layout.clientHeight-viewport.height-viewport.offsetTop))
   : 0;
  var current=bar.style.getPropertyValue("--rest-viewport-inset");
  if(inset && current!==inset+"px")bar.style.setProperty("--rest-viewport-inset",inset+"px");
@@ -3823,6 +3836,8 @@ function syncRestViewport(){
 if(window.visualViewport){
  window.visualViewport.addEventListener("resize",syncRestViewport);
  window.visualViewport.addEventListener("scroll",syncRestViewport);
+ document.addEventListener("focusin",syncRestViewport);
+ document.addEventListener("focusout",function(){requestAnimationFrame(syncRestViewport);});
 }
 function renderBar(){
  var bar=document.getElementById("bar"),w=S.workout,h="";

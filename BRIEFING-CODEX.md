@@ -1,7 +1,7 @@
 # Satzkraft – aktives Produkt- und Architekturbriefing
 
 - Stand: 04.12.2026
-- Webversion v0.41.2 · Berlin Neon auf `main` für https://satzkraft.netlify.app/.
+- Webversion v0.41.3 · Berlin Neon auf `main` für https://satzkraft.netlify.app/.
 - Beim Wechsel von v0.39.0 bleiben Herkunft der Web-App, Speicherschlüssel und Schema 5 erhalten. Die Übernahmemeldung nennt den lokal gefundenen aktiven Plan, Woche und vorhandene Workouts und Sätze. Die laufende Einheit hat Vorrang.
 - Die Weboberfläche gliedert sich in Training, Pläne und Aktivität. Workouts sind nach Zeitraum und Plan filterbar und lassen sich als PDF exportieren.
 
@@ -132,6 +132,7 @@ Der aktuelle Link wird im privaten Bekanntenkreis geteilt und ist damit extern e
 - Eine laufende Trainingszeit läuft beim Wechsel in eine andere App, in den Hintergrund oder auf eine andere sichtbare App-Oberfläche weiter. `visibilitychange` und `pagehide` speichern nur; pausiert wird ausschließlich durch die Pause-Aktion oder das Trainingsende.
 - Ein vollständiges Neuladen stellt ein zuvor laufendes Training aus Sicherheitsgründen pausiert wieder her. Eine Änderung dieses Verhaltens erfordert eine eigene Produktentscheidung, weil sonst lange Abwesenheiten als Trainingszeit zählen könnten.
 - Die untere Leiste steuert Satzpause, Satzfokus und Halte-Timer. Die automatische Satzpause startet nach jedem vollständigen Satz, auch nach dem letzten Satz einer Übung oder des Tages.
+- Bei der Eingabe eines Satzwerts mit der Bildschirmtastatur läuft die Satzpause im Hintergrund. Nach dem Schließen der Tastatur erscheint die verbleibende Zeit oder der inzwischen erreichte nächste Satz.
 - Satzwerte anderer Übungen sind während Countdown, Satzfokus und Halte-Timer gegen versehentliche Eingaben gesperrt.
 - Zeitwerte werden als Minuten:Sekunden angezeigt und intern weiter in Sekunden gespeichert. Die manuelle Eingabe funktioniert wie bei einem Timer von rechts nach links: Der Cursor bleibt am Feldende, `4` ergibt `00:04`, danach `5` ergibt `00:45`; weitere Ziffern schieben die vorhandenen Stellen nach links und die Rücktaste entsprechend zurück. Erst beim Verlassen beziehungsweise Bestätigen des Feldes wird gespeichert und gegebenenfalls die Satzpause gestartet. Die Stoppuhr schreibt weiterhin direkt den fertigen Zeitwert.
 - Satzfelder bleiben auch auf 320-px-Smartphones einzeilig: `SET`, `WDH` beziehungsweise `ZEIT · MIN` und `KG` bilden ein zentriertes Spaltenraster; `WDH` und `KG` stehen jeweils über dem eigentlichen Eingabefeld. Zeitfelder haben keine `− / +`-Tasten und tragen ihre Play-Taste links im jeweiligen Feld. Wiederholungen sind auf vier Ziffern und höchstens `9999`, Zeitwerte auf das gültige Format `00:00` bis `99:59` und Satzgewichte auf höchstens 2000 kg mit einer Dezimalstelle begrenzt. Dieselben Grenzen gelten für Tastatureingabe, Einfügen, Stepper, Programmeditor und Backup-Import. Der erste `+`-Tipp in einem leeren Folgesatz übernimmt den zuletzt eingetragenen Satzwert unverändert; bei gewichteten Übungen wird der zugehörige Wiederholungs-/Zeit- beziehungsweise Gewichtswert mit übernommen. Erst weitere Tipps erhöhen den Wert.

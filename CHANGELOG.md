@@ -6,6 +6,12 @@ In dieser Datei werden alle nutzerrelevanten Änderungen an Satzkraft dokumentie
 
 ## [Unreleased]
 
+## [0.41.3] – 2026-12-04
+
+- In der geöffneten Übung steht der Titel vor dem Start, beim Training und bei der Korrektur gleich dicht unter der Kategorie.
+- Während der Eingabe eines Satzwerts mit der Bildschirmtastatur verschwindet die Pausenleiste. Die Satzpause läuft weiter. Beim Schließen der Tastatur zeigt die Leiste den aktuellen Stand.
+- Der aktive Tab in der Fußleiste erhält eine abgerundete, dezent neongrüne Fläche hinter Symbol und Beschriftung.
+
 ## [0.41.2] – 2026-12-04
 
 - Die Wochenbalken füllen sich bei jedem Fortschrittsstand im selben Neongrün wie der aktive Wochentag.

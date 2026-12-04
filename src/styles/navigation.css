@@ -1,12 +1,15 @@
 /* All three tabs share this viewport anchor, outside the scrolling pages. */
 .appnav{position:fixed;left:0;right:0;bottom:0;z-index:86;background:var(--bg);border-top:1px solid var(--hair);padding:0 var(--page-right) env(safe-area-inset-bottom) var(--page-left)}
 .appnav-inner{display:flex;max-width:528px;margin:0 auto;height:var(--appnav-height)}
-.appnav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:var(--space-1);background:transparent;color:var(--muted);cursor:pointer}
+.appnav button{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;flex-direction:column;flex:1;min-width:0;min-height:56px;gap:var(--space-1);border:0;border-radius:var(--radius-control);background:transparent;color:var(--muted);cursor:pointer}
 .appnav .ico{width:21px;height:21px}
-.appnav button{position:relative;flex:1;min-width:0;min-height:56px;border:0}
+.appnav button::after{content:"";position:absolute;z-index:-1;pointer-events:none;inset-block:var(--space-2);inset-inline:0;margin-inline:auto;width:min(6rem,calc(100% - var(--space-2)));border-radius:999px}
 .appnav [aria-current="page"]{color:var(--accent-mark)}
 .appnav [aria-current="page"]:before{content:"";position:absolute;top:0;width:28px;height:2px;background:currentColor}
-.appnav button:hover{background:var(--panel)}
+.appnav [aria-current="page"]::after,.appnav button:active::after{background:var(--accg)}
+@media (hover:hover) and (pointer:fine){
+ .appnav button:not([aria-current]):not(:active):hover::after{background:var(--panel)}
+}
 body:not(.training):not(.correcting) #bar{bottom:calc(var(--appnav-height) + env(safe-area-inset-bottom));padding-bottom:10px}
 body:not(.training):not(.correcting) #app>.wrap{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 @media screen{

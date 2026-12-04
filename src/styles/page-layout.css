@@ -37,18 +37,19 @@ body{overflow-x:clip}
 .exrowd,.cardtop{display:grid;grid-template-columns:24px minmax(0,1fr) 88px;column-gap:var(--space-2);row-gap:0;align-items:start}
 .exrowd:hover{transform:none}
 .exrowd .rowmain,.cardheading{display:contents}
-.exrowd>.exercise-index,.cardtop>.exercise-index{grid-column:1;grid-row:1}
-.exrowd .rowcat,.cardtop .cardcat{grid-column:2;grid-row:1;display:flex;align-items:center;min-height:44px;margin:0;font:600 var(--type-secondary-size)/var(--type-secondary-line) var(--font);letter-spacing:normal;text-transform:none}
+.exrowd>.exercise-index,.cardtop>.exercise-index{grid-column:1;grid-row:1;min-height:var(--space-8);width:auto}
+.exrowd .rowcat,.cardtop .cardcat{grid-column:2;grid-row:1;display:flex;align-items:center;min-height:var(--space-8);margin:0;font:600 var(--type-secondary-size)/var(--type-secondary-line) var(--font);letter-spacing:normal;text-transform:none}
 .exrowd .rowname{grid-column:1/-1;grid-row:2;margin:0;padding:var(--space-1) 0;min-height:44px;display:flex;align-items:center;font:var(--type-item-title);white-space:normal;overflow-wrap:anywhere}
 .exrowd .rowpresc{grid-column:1/-1;grid-row:3;margin:0;font:var(--type-secondary);white-space:normal}
 .row-toggle{grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;justify-content:center;position:relative;width:44px;height:44px;color:var(--muted)}
 .row-toggle>.ico,.cardcollapse .ico,.cardexpand .ico{width:18px;height:18px}
 .row-toggle>.ico{transform:rotate(-90deg)}
 .row-toggle .row-done{position:absolute;right:44px;top:0;display:grid;place-items:center;width:44px;height:44px;color:var(--acc)}
-.cardtop .cardtools{grid-column:3;grid-row:1;width:88px;justify-content:flex-end;margin:0}
-.cardtop .cardtools>*{width:44px;height:44px;min-width:44px;margin:0;padding:0}
+/* Extend the header actions into the card padding so their hit areas end above the title. */
+.cardtop .cardtools{grid-column:3;grid-row:1;align-self:center;width:88px;justify-content:flex-end;margin:calc(var(--space-8) - var(--touch-target)) 0 0}
+.cardtop .cardtools>*{width:var(--touch-target);height:var(--touch-target);min-width:var(--touch-target);margin:0;padding:calc(var(--touch-target) - var(--space-8)) 0 0}
 .cardtop .exhead{grid-column:1/-1;grid-row:2;min-width:0}
-.cardtop .exnamelink{margin:0;padding:var(--space-1) 0;min-height:44px;font:var(--type-item-title)}
+.cardtop .exnamelink{align-items:flex-start;margin:0;padding:0;min-width:var(--touch-target);min-height:var(--touch-target);max-width:100%;overflow-wrap:anywhere;font:var(--type-item-title)}
 .excompact{display:grid;grid-template-columns:24px minmax(0,1fr) 44px 44px;column-gap:var(--space-2);align-items:start}
 .excompact>.exercise-index{grid-column:1;grid-row:1}
 .excompactname{grid-column:2;grid-row:1;align-self:center;min-width:0;font:var(--type-item-title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -129,14 +130,11 @@ body.training .ex{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 112px)}
 .setup-choice small,.setup-explainer span,.setupbox .libnote{font:var(--type-secondary)}
 .setupbox .setup-progress{flex-wrap:wrap}
 
-/* Preview headers are denser; the live set layout keeps its existing geometry. */
+/* Keep the narrower numbering column for previews. */
 .exrowd,body:not(.training):not(.correcting) .cardtop{grid-template-columns:20px minmax(0,1fr) 88px;column-gap:var(--space-1);position:relative}
-.exrowd>.exercise-index,.exrowd .rowcat,body:not(.training):not(.correcting) .cardtop>.exercise-index,body:not(.training):not(.correcting) .cardtop .cardcat{min-height:32px;width:auto}
 .exrowd .rowname{min-height:24px;padding:0}
 .exrowd .rowpresc{margin-top:var(--space-1)}
 .exrowd .row-toggle{grid-area:auto;position:absolute;right:var(--space-4);top:10px}
-body:not(.training):not(.correcting) .cardtop .cardtools{grid-area:auto;position:absolute;right:0;top:-6px}
-body:not(.training):not(.correcting) .cardtop .exnamelink{display:inline-flex;align-items:flex-start;min-height:var(--touch-target);padding:0}
 
 /* Berlin Neon: action and selection in Acid, secondary wayfinding in Violet. */
 .page-head:after{content:"";position:absolute;left:var(--page-left);bottom:-1px;width:var(--space-8);height:2px;background:var(--accent-mark)}
