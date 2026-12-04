@@ -147,10 +147,9 @@ function activityRender(focusId) {
   return '<button type="button" id="activity-view-'+item.id+'" data-activity-view="'+item.id+'" aria-controls="activity-view-content" aria-pressed="'+(item===view)+'">'+esc(item.label)+'</button>';
  }).join("");
  var page=view.render(selection,activityData);
- report.innerHTML='<div class="owrap reportwrap progress-page activity-page">'+pageHeaderHtml("Aktivität",{titleId:"reporttitle",settings:true,actions:page.actions})+
+ report.innerHTML='<div class="owrap reportwrap progress-page activity-page" data-main-section="progress">'+pageHeaderHtml("Aktivität",{titleId:"reporttitle",settings:true,actions:page.actions})+
   '<div class="segmented-control activity-views" role="group" aria-label="Ansicht innerhalb von Aktivität">'+switches+'</div>'+
-  '<div id="activity-view-content" role="region" aria-labelledby="activity-view-'+view.id+'">'+page.content+'</div></div>'+
-  appNavHtml("progress");
+  '<div id="activity-view-content" role="region" aria-labelledby="activity-view-'+view.id+'">'+page.content+'</div></div>';
  report.scrollTop=scroll;
  if(focusId){
   var target=document.getElementById(focusId);

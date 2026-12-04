@@ -3,7 +3,8 @@ html{color-scheme:dark}
 html[data-theme="light"]{color-scheme:light}
 body{margin:0;background:var(--bodybg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font-family:var(--font)}
-body.surface-locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+body.surface-locked{overflow:hidden}
+body.surface-locked>#app{position:fixed;left:0;right:0}
 *{scrollbar-width:none}
 ::-webkit-scrollbar{display:none}
 .wrap{max-width:560px;margin:0 auto;padding:var(--page-top) var(--page-right) 130px var(--page-left)}
@@ -780,8 +781,7 @@ html[data-theme="light"] .edexercise.pendingreplacement,html[data-theme="light"]
 #app .wstrip .wday{flex:1 1 0;min-width:var(--space-6)}
 #app .wstrip .wday.train{min-width:var(--touch-target)}
 .railbar{display:block;width:100%;height:6px;border-radius:3px;background:var(--hair);position:relative;overflow:hidden;transition:.2s}
-.railfill{position:absolute;left:0;top:0;bottom:0;background:var(--accd);border-radius:3px}
-.railfill.full{background:var(--accent-mark)}
+.railfill{position:absolute;left:0;top:0;bottom:0;background:var(--accfill);border-radius:3px}
 .railslot.deload .railbar{background:var(--coreg)}
 .railslot.cur .railbar{height:8px;outline:1px solid var(--ink);outline-offset:1px}
 .railnav{flex:none;width:44px;height:44px;border:1px solid var(--hair2);border-radius:999px;background:transparent;color:var(--ink2);display:grid;place-items:center;cursor:pointer;padding:0}

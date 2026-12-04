@@ -740,15 +740,15 @@ test('hides the informational page footer during an active workout', () => {
   );
   const output = renderView.match(/document\.getElementById\("app"\)\.innerHTML=([^;]+);/);
   assert.ok(output, 'Das Training muss seinen sichtbaren Inhalt rendern.');
-  const context = { h: '<main>Training</main>', icon: () => '' };
+  const context = { h: '<main>Training</main>' };
   vm.createContext(context);
-  vm.runInContext(html.slice(html.indexOf('function appNavHtml('), html.indexOf('function appNavigationBlocked(')), context);
   for (const [training, correcting, hasFooter] of [[false, false, true], [true, false, false], [false, true, false]]) {
     context.active = () => training;
     context.correctionActive = () => correcting;
     const rendered = vm.runInContext(output[1], context);
     assert.ok(rendered.includes('<main>Training</main>'));
-    assert.equal(rendered.includes('<nav class="appnav" aria-label="Hauptnavigation">'), hasFooter);
+    assert.equal(rendered.includes('data-main-section="start"'), hasFooter);
+    assert.doesNotMatch(rendered, /<nav\b/);
   }
 });
 

@@ -177,7 +177,6 @@ function renderingContext() {
     document: { getElementById: id => id === 'protocol' ? protocol : report },
     S: { programs: {}, store: {} }, PROG: () => null,
     dDate: () => '11.10.2026', dClock: () => '12:00', icon: () => '',
-    appNavHtml: section => '<nav data-section="'+section+'"></nav>',
     isTime: ex => ex.unit === 'seconds', round: value => Math.round(value * 2) / 2,
     setsForExercise: ex => ex.sets || 1, currentExerciseSwap: () => '',
     normalizeSwapName: value => String(value || '').trim(),

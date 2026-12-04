@@ -74,7 +74,6 @@ function loadReportContext() {
       .replace(/>/g, '&gt;'),
     attr: value => String(value == null ? '' : value).replace(/"/g, '&quot;'),
     icon: name => `[${name}]`,
-    appNavHtml: section => `<nav data-section="${section}"></nav>`,
     fmtSeconds: value => `${value} Sek`,
     setsForExercise: exercise => exercise.sets == null ? 1 : exercise.sets,
     dDate: value => `Datum-${value}`,

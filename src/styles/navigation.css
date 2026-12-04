@@ -1,5 +1,5 @@
-/* Navigation belongs to the existing surface, including its focus isolation. */
-.appnav{position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--bg);border-top:1px solid var(--hair);padding:0 var(--page-right) env(safe-area-inset-bottom) var(--page-left)}
+/* All three tabs share this viewport anchor, outside the scrolling pages. */
+.appnav{position:fixed;left:0;right:0;bottom:0;z-index:86;background:var(--bg);border-top:1px solid var(--hair);padding:0 var(--page-right) env(safe-area-inset-bottom) var(--page-left)}
 .appnav-inner{display:flex;max-width:528px;margin:0 auto;height:var(--appnav-height)}
 .appnav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:var(--space-1);background:transparent;color:var(--muted);cursor:pointer}
 .appnav .ico{width:21px;height:21px}
@@ -9,12 +9,15 @@
 .appnav button:hover{background:var(--panel)}
 body:not(.training):not(.correcting) #bar{bottom:calc(var(--appnav-height) + env(safe-area-inset-bottom));padding-bottom:10px}
 body:not(.training):not(.correcting) #app>.wrap{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
-/* In a scrolling overlay, anchor the footer to that scrollport. The footer
-   owns the bottom safe area; the page content stays above it. */
 @media screen{
- :is(#lib,#report).open:has(> .appnav){display:flex;flex-direction:column}
- :is(#lib,#report) > :is(.libbox,.reportwrap):has(+ .appnav){flex:none;padding-bottom:var(--space-6)}
- :is(#lib,#report) > .appnav{position:sticky;bottom:0;flex:none;margin-top:auto}
+ :is(#lib,#report)>[data-main-section]{padding-bottom:calc(var(--appnav-height) + env(safe-area-inset-bottom) + var(--space-6))}
+}
+/* On the iPhone Home Screen, removing the document's scrollable height
+   shrinks the viewport by the status-bar inset. The visible tab scrolls
+   independently and contains overscroll; its inert background stays in flow. */
+@media (display-mode:standalone){
+ body.surface-locked:has(>#appnav:not([hidden])){overflow-y:visible;overflow-x:clip}
+ body.surface-locked:has(>#appnav:not([hidden]))>#app{position:static}
 }
 .topright .brand{width:180px;height:auto}
 .hdr>.topright{margin-bottom:16px}

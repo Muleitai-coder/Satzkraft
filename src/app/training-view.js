@@ -126,7 +126,7 @@ function renderView(){
  if(day.wu&&day.wu.length){var wus=day.wu.reduce(function(a,x){return a+x.sec;},0);h+='<button class="smallbtn" id="wubtn" style="width:100%;margin:0 0 10px">'+icon("play")+' Warm-up starten \u00b7 '+day.wu.length+(day.wu.length===1?' Übung':' Übungen')+' \u00b7 ~'+Math.round(wus/60)+' min</button>';}
  exercises.forEach(function(ex,ei){h+=(!active()&&!correctionActive()&&!expandedPreviewRows[ex.id]&&!exerciseHasTimeDraft(ex))?exRowHtml(ex,ei):exCardHtml(ex);});
  if(day.cd&&day.cd.length){var cds=day.cd.reduce(function(a,x){return a+x.sec;},0);h+='<button class="smallbtn" id="cdbtn" style="width:100%;margin:4px 0 10px">'+icon("play")+' Cool-down starten \u00b7 '+day.cd.length+(day.cd.length===1?' Übung':' Übungen')+' \u00b7 ~'+Math.round(cds/60)+' min</button>';}
- document.getElementById("app").innerHTML='<div class="wrap">'+h+'</div>'+(!active()&&!correctionActive()?appNavHtml('start'):'');
+ document.getElementById("app").innerHTML=('<div class="wrap"'+(!active()&&!correctionActive()?' data-main-section="start"':'')+'>'+h+'</div>');
  restoreTimeDrafts();
  observeWorkoutDock();
 }

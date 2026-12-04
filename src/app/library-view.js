@@ -184,7 +184,7 @@ function renderLib(){
  var shown=folderName?ids.filter(function(id){return organization.assignments[id]===planCollection;}):ids.slice();
  shown.sort(function(a,b){return a===S.active?-1:b===S.active?1:0;});
 
- var h='<div class="libbox plans-root">'+pageHeaderHtml('Pläne',{titleId:'planstitle',settings:true})+'<div class="plans-tools"><button type="button" class="smallbtn go" id="externalaibtn"'+lockedAttr+'>'+icon('plus')+' Plan hinzufügen</button></div>';
+ var h='<div class="libbox plans-root" data-main-section="plans">'+pageHeaderHtml('Pläne',{titleId:'planstitle',settings:true})+'<div class="plans-tools"><button type="button" class="smallbtn go" id="externalaibtn"'+lockedAttr+'>'+icon('plus')+' Plan hinzufügen</button></div>';
  if(locked)h+='<div class="importnotice warn">Beende dein Training, um Pläne zu ändern.</div>';
  h+='<section aria-labelledby="own-plans-title"><div class="own-plans-heading"><h2 id="own-plans-title">Meine Pläne <span class="plan-count">· '+ids.length+'</span></h2><button type="button" id="collectionnew" class="progtextaction"'+lockedAttr+'>'+icon('plus')+' Sammlung</button></div>';
  if(organization.folders.length){
@@ -201,7 +201,7 @@ function renderLib(){
  h+='</div></section>'+planDisclosureHtml('templates','Satzkraft-Vorlagen',PROGRAM_LIBRARY.length)+planDisclosureHtml('archive','Archiv',all.length-ids.length);
  h+='<div class="plans-footer"><button type="button" class="progtextaction" id="exercisesbtn">Übungsbibliothek</button><button type="button" class="progtextaction" id="setuphelp">So geht’s</button></div>';
  var lib=document.getElementById('lib');
- setPlanPageHtml(h+'</div>'+appNavHtml('plans'));
+ setPlanPageHtml(h+'</div>');
  lib.querySelectorAll('details[data-plan-section][open]').forEach(fillPlanSection);
 }
 function selectPlanCollection(collection){
@@ -411,8 +411,8 @@ function createManualProgram(config){
 }
 function startManualProgram(){syncManualCreatorForm();var s=manualCreatorState;if(!s.name.trim()){showModal("Programmname fehlt","Gib deinem neuen Programm zuerst einen Namen.",[{label:"Weiter bearbeiten",action:null}]);return;}if(s.name.trim().length>LIMITS.maxNameLen){showModal("Programmname zu lang","Der Name darf höchstens "+LIMITS.maxNameLen+" Zeichen haben.",[{label:"Weiter bearbeiten",action:null}]);return;}if(!s.days.length){showModal("Trainingstag fehlt","Wähle mindestens einen Trainingstag aus.",[{label:"Weiter bearbeiten",action:null}]);return;}var draft=createManualProgram(s),checked=parseProgram(JSON.stringify(draft));if(checked.err){showModal("Entwurf konnte nicht erstellt werden",checked.err,[{label:"OK",action:null}]);return;}openProgramDraft(draft,"manual");}
 var surfaceScrollY=0;
-function lockSurfaceScroll(){if(document.body.classList.contains("surface-locked"))return false;surfaceScrollY=window.scrollY||document.documentElement.scrollTop||0;document.body.style.top="-"+surfaceScrollY+"px";document.body.classList.add("surface-locked");return true;}
-function unlockSurfaceScroll(){if(!document.body.classList.contains("surface-locked"))return;var y=surfaceScrollY;document.body.classList.remove("surface-locked");document.body.style.top="";window.scrollTo(0,y);}
+function lockSurfaceScroll(){if(document.body.classList.contains("surface-locked"))return false;surfaceScrollY=window.scrollY||document.documentElement.scrollTop||0;document.getElementById("app").style.top="-"+surfaceScrollY+"px";document.body.classList.add("surface-locked");return true;}
+function unlockSurfaceScroll(){if(!document.body.classList.contains("surface-locked"))return;var y=surfaceScrollY;document.body.classList.remove("surface-locked");document.getElementById("app").style.top="";window.scrollTo(0,y);}
 function openLib(){guideOrigin='';setupFromGuide=false;planActionOrigin=null;libReturnFocus=document.activeElement;renderLib();lockSurfaceScroll();var lib=document.getElementById("lib");lib.classList.add("open");lib.scrollTop=0;updateSurfaceIsolation();focusSurface(lib,"#planstitle");}
 function closeLib(force){if(!force&&personalExerciseHasChanges()){showModal("Eigene Übung noch nicht gespeichert","Dein Entwurf ist noch offen.",[{label:"Weiter bearbeiten",cls:"primary",action:null},{label:"Entwurf verwerfen",action:function(){personalDraft=null;personalFormSourceId=null;closeLib();}}]);return;}personalDraft=null;personalFormSourceId=null;exerciseLibraryView="";if(!force&&editorHasUnsavedChanges()){confirmEditorExit("close");return;}rememberPlanSetup("");flushPlanSetupDraft();resetProgramEditorState();pendingProgramImport=null;importIssue=null;document.getElementById("lib").classList.remove("open");updateSurfaceIsolation();unlockSurfaceScroll();if(libReturnFocus&&document.contains(libReturnFocus))libReturnFocus.focus();libReturnFocus=null;}
 

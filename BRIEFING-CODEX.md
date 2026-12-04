@@ -1,7 +1,7 @@
 # Satzkraft – aktives Produkt- und Architekturbriefing
 
 - Stand: 04.12.2026
-- Webversion v0.41.1 · Berlin Neon auf `main` für https://satzkraft.netlify.app/.
+- Webversion v0.41.2 · Berlin Neon auf `main` für https://satzkraft.netlify.app/.
 - Beim Wechsel von v0.39.0 bleiben Herkunft der Web-App, Speicherschlüssel und Schema 5 erhalten. Die Übernahmemeldung nennt den lokal gefundenen aktiven Plan, Woche und vorhandene Workouts und Sätze. Die laufende Einheit hat Vorrang.
 - Die Weboberfläche gliedert sich in Training, Pläne und Aktivität. Workouts sind nach Zeitraum und Plan filterbar und lassen sich als PDF exportieren.
 

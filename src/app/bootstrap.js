@@ -78,6 +78,7 @@ function maybeShowRedesignNotice(){
  showRedesignNotice();
  return true;
 }
+initializeAppNavigation();
 renderView();renderBar();
 renderLocalWindowNotice();
 requestLocalWriter();

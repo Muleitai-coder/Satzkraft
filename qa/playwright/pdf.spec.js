@@ -20,7 +20,7 @@ test.beforeEach(async({page})=>{
  },sample);
  await page.goto('/index.html');
  await expect.poll(()=>page.evaluate(()=>localWriterState)).toBe('owner');
- await page.locator('#app [data-app-section="plans"]').click();
+ await page.getByRole('navigation',{name:'Hauptnavigation'}).getByRole('button',{name:'Pläne'}).click();
  const section=page.locator('#lib details[data-plan-section="archive"]');
  if(!await section.evaluate(el=>el.open))await section.locator('summary').click();
  await section.locator('[data-report-program="'+archive+'"]').click();

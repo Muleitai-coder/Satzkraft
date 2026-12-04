@@ -105,7 +105,7 @@ async function openWithState(page, state, options = {}) {
 }
 
 async function openPrograms(page) {
-  await page.locator('#app [data-app-section="plans"]').click();
+  await page.getByRole('navigation',{name:'Hauptnavigation'}).getByRole('button',{name:'Pläne'}).click();
   await expect(page.locator('#lib.open')).toBeVisible();
 }
 

@@ -208,7 +208,8 @@ html{color-scheme:dark}
 html[data-theme="light"]{color-scheme:light}
 body{margin:0;background:var(--bodybg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font-family:var(--font)}
-body.surface-locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+body.surface-locked{overflow:hidden}
+body.surface-locked>#app{position:fixed;left:0;right:0}
 *{scrollbar-width:none}
 ::-webkit-scrollbar{display:none}
 .wrap{max-width:560px;margin:0 auto;padding:var(--page-top) var(--page-right) 130px var(--page-left)}
@@ -985,8 +986,7 @@ html[data-theme="light"] .edexercise.pendingreplacement,html[data-theme="light"]
 #app .wstrip .wday{flex:1 1 0;min-width:var(--space-6)}
 #app .wstrip .wday.train{min-width:var(--touch-target)}
 .railbar{display:block;width:100%;height:6px;border-radius:3px;background:var(--hair);position:relative;overflow:hidden;transition:.2s}
-.railfill{position:absolute;left:0;top:0;bottom:0;background:var(--accd);border-radius:3px}
-.railfill.full{background:var(--accent-mark)}
+.railfill{position:absolute;left:0;top:0;bottom:0;background:var(--accfill);border-radius:3px}
 .railslot.deload .railbar{background:var(--coreg)}
 .railslot.cur .railbar{height:8px;outline:1px solid var(--ink);outline-offset:1px}
 .railnav{flex:none;width:44px;height:44px;border:1px solid var(--hair2);border-radius:999px;background:transparent;color:var(--ink2);display:grid;place-items:center;cursor:pointer;padding:0}
@@ -1189,8 +1189,8 @@ html[data-theme="light"] .brand .brand-light{display:block}
  .viewnav{display:none}
 }
 
-/* Navigation belongs to the existing surface, including its focus isolation. */
-.appnav{position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--bg);border-top:1px solid var(--hair);padding:0 var(--page-right) env(safe-area-inset-bottom) var(--page-left)}
+/* All three tabs share this viewport anchor, outside the scrolling pages. */
+.appnav{position:fixed;left:0;right:0;bottom:0;z-index:86;background:var(--bg);border-top:1px solid var(--hair);padding:0 var(--page-right) env(safe-area-inset-bottom) var(--page-left)}
 .appnav-inner{display:flex;max-width:528px;margin:0 auto;height:var(--appnav-height)}
 .appnav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:var(--space-1);background:transparent;color:var(--muted);cursor:pointer}
 .appnav .ico{width:21px;height:21px}
@@ -1200,12 +1200,15 @@ html[data-theme="light"] .brand .brand-light{display:block}
 .appnav button:hover{background:var(--panel)}
 body:not(.training):not(.correcting) #bar{bottom:calc(var(--appnav-height) + env(safe-area-inset-bottom));padding-bottom:10px}
 body:not(.training):not(.correcting) #app>.wrap{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
-/* In a scrolling overlay, anchor the footer to that scrollport. The footer
-   owns the bottom safe area; the page content stays above it. */
 @media screen{
- :is(#lib,#report).open:has(> .appnav){display:flex;flex-direction:column}
- :is(#lib,#report) > :is(.libbox,.reportwrap):has(+ .appnav){flex:none;padding-bottom:var(--space-6)}
- :is(#lib,#report) > .appnav{position:sticky;bottom:0;flex:none;margin-top:auto}
+ :is(#lib,#report)>[data-main-section]{padding-bottom:calc(var(--appnav-height) + env(safe-area-inset-bottom) + var(--space-6))}
+}
+/* On the iPhone Home Screen, removing the document's scrollable height
+   shrinks the viewport by the status-bar inset. The visible tab scrolls
+   independently and contains overscroll; its inert background stays in flow. */
+@media (display-mode:standalone){
+ body.surface-locked:has(>#appnav:not([hidden])){overflow-y:visible;overflow-x:clip}
+ body.surface-locked:has(>#appnav:not([hidden]))>#app{position:static}
 }
 .topright .brand{width:180px;height:auto}
 .hdr>.topright{margin-bottom:16px}
@@ -1822,6 +1825,7 @@ body:not(.training):not(.correcting) .cardtop .exnamelink{display:inline-flex;al
 <div id="report" class="overlay" role="dialog" aria-modal="true" aria-labelledby="reporttitle" tabindex="-1"></div>
 <div id="protocol" class="overlay" role="dialog" aria-modal="true" aria-labelledby="protocoltitle" tabindex="-1"></div>
 <div id="lib" role="main" tabindex="-1"></div>
+<nav id="appnav" class="appnav" aria-label="Hauptnavigation" hidden></nav>
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modaltitle" tabindex="-1"></div>
 <div id="wucd" role="dialog" aria-modal="true" aria-label="Trainings-Timer" tabindex="-1"></div>
 <script src="js/progression.js"></script>
@@ -1889,7 +1893,7 @@ var DEFAULT_PROGRAM={
  ]
 };
 
-var APP_VERSION="0.41.1";
+var APP_VERSION="0.41.2";
 
 var KEY="cali-plan-v3";
 var DATA_SCHEMA_VERSION=5;
@@ -3185,7 +3189,7 @@ function renderView(){
  if(day.wu&&day.wu.length){var wus=day.wu.reduce(function(a,x){return a+x.sec;},0);h+='<button class="smallbtn" id="wubtn" style="width:100%;margin:0 0 10px">'+icon("play")+' Warm-up starten \u00b7 '+day.wu.length+(day.wu.length===1?' Übung':' Übungen')+' \u00b7 ~'+Math.round(wus/60)+' min</button>';}
  exercises.forEach(function(ex,ei){h+=(!active()&&!correctionActive()&&!expandedPreviewRows[ex.id]&&!exerciseHasTimeDraft(ex))?exRowHtml(ex,ei):exCardHtml(ex);});
  if(day.cd&&day.cd.length){var cds=day.cd.reduce(function(a,x){return a+x.sec;},0);h+='<button class="smallbtn" id="cdbtn" style="width:100%;margin:4px 0 10px">'+icon("play")+' Cool-down starten \u00b7 '+day.cd.length+(day.cd.length===1?' Übung':' Übungen')+' \u00b7 ~'+Math.round(cds/60)+' min</button>';}
- document.getElementById("app").innerHTML='<div class="wrap">'+h+'</div>'+(!active()&&!correctionActive()?appNavHtml('start'):'');
+ document.getElementById("app").innerHTML=('<div class="wrap"'+(!active()&&!correctionActive()?' data-main-section="start"':'')+'>'+h+'</div>');
  restoreTimeDrafts();
  observeWorkoutDock();
 }
@@ -3421,6 +3425,7 @@ function showModal(title,msg,btns,returnTo){
  var m=document.getElementById("modal");m.innerHTML=h+'</div></div>';openModalSurface(m,null,returnTo);
 }
 var VERSION_HISTORY=[
+ {version:"v0.41.2",date:"04.12.2026",changes:["Die Wochenbalken füllen sich in Satzkraft-Neongrün.","Training, Pläne und Aktivität teilen sich eine feste Menüleiste am unteren Bildschirmrand."]},
  {version:"v0.41.1",date:"04.12.2026",changes:["Die Wochenbalken zeigen den Trainingsfortschritt in Grün. Eine Kontur markiert die gewählte Woche.","Beim Auf- und Zuklappen einer Übung bleiben die benachbarten Satzzeilen ruhig. Die Fußleiste in Pläne und Aktivität bleibt beim Scrollen am unteren Rand.","Die Web-App verweist für den Home-Bildschirm auf das aktuelle SK-Signet."]},
  {version:"v0.41.0",date:"04.12.2026",changes:["Berlin Neon bündelt Training, Pläne und Aktivität. Beim ersten Öffnen zeigt dir Satzkraft den aktiven Plan und die gespeicherten Trainingswerte auf diesem Gerät.","Unter Aktivität kannst du deine Workouts nach Zeitraum und Trainingsplan filtern und als detailliertes PDF exportieren."]},
  {version:"v0.40.0",date:"30.10.2026",note:"Lokaler Entwicklungsstand; nicht auf GitHub oder Netlify veröffentlicht.",changes:["Eine kurze Anleitung begleitet deinen eigenen Plan in drei Schritten: vorbereiten, bei deiner KI einfügen und die Antwort prüfen. Deine Texte bleiben beim Wechsel zur KI auf diesem Gerät erhalten.","Vorhandene Pläne und neue Trainingswünsche erhalten passende KI-Anweisungen. Fehler lassen sich mit einem kopierbaren Korrekturtext an die KI zurückgeben.","Eigene Warm-up- und Cool-down-Übungen sind frei benennbar. Nicht unterstützte Planangaben werden vor dem Speichern ausdrücklich gezeigt.","Die Übungsbibliothek ist kompakter und öffnet keine Tastatur ungefragt. Einstellungen und Importvorschau sind überarbeitet.","Die Trainingspause funktioniert mit einem normalen Tipp. Unbestätigte Zeiteingaben bleiben bei Unterbrechungen als Entwurf erhalten.","Ein kleines iPhone-Widget öffnet die Trainingsansicht. Es startet kein Training und zeigt keine persönlichen Trainingsdaten."]},
@@ -4566,10 +4571,9 @@ function activityRender(focusId) {
   return '<button type="button" id="activity-view-'+item.id+'" data-activity-view="'+item.id+'" aria-controls="activity-view-content" aria-pressed="'+(item===view)+'">'+esc(item.label)+'</button>';
  }).join("");
  var page=view.render(selection,activityData);
- report.innerHTML='<div class="owrap reportwrap progress-page activity-page">'+pageHeaderHtml("Aktivität",{titleId:"reporttitle",settings:true,actions:page.actions})+
+ report.innerHTML='<div class="owrap reportwrap progress-page activity-page" data-main-section="progress">'+pageHeaderHtml("Aktivität",{titleId:"reporttitle",settings:true,actions:page.actions})+
   '<div class="segmented-control activity-views" role="group" aria-label="Ansicht innerhalb von Aktivität">'+switches+'</div>'+
-  '<div id="activity-view-content" role="region" aria-labelledby="activity-view-'+view.id+'">'+page.content+'</div></div>'+
-  appNavHtml("progress");
+  '<div id="activity-view-content" role="region" aria-labelledby="activity-view-'+view.id+'">'+page.content+'</div></div>';
  report.scrollTop=scroll;
  if(focusId){
   var target=document.getElementById(focusId);
@@ -4736,7 +4740,7 @@ function reportExerciseDisclosure(metric,previousMetric){
  return '<details class="report-exercise"><summary><span><strong>'+esc(metric.name+period)+'</strong><span class="report-exercise-type">'+esc(type)+'</span></span>'+icon('chevron-right')+'</summary>'+reportExerciseCard(metric,previousMetric)+'</details>';
 }
 function buildReport(programId,returnView,forExport){
- programId=programId&&S.programs[programId]?programId:S.active;var program=S.programs[programId],store=S.store[programId]||newStore(program),data=buildReportData(program,store.logs,store.history),previous=programId===S.active&&program.archived!==true?previousBlockMetrics(programId):{},back=returnView==="archive",hasDuration=(Array.isArray(store.history)?store.history:[]).some(function(entry){return entry&&entry.start!==null&&entry.start!==""&&reportFinite(entry.start)!=null&&entry.dur!==null&&entry.dur!==""&&entry.dur!==undefined&&reportFinite(entry.dur)!=null;}),b='<div class="owrap reportwrap progress-page">'+pageHeaderHtml(forExport?'Aktivität':'Blockauswertung',{titleId:'reporttitle',backId:back?'repback':forExport?null:'activityback',backLabel:back?'Zurück zum Archiv':'Zurück zur Aktivität',settings:!back&&!forExport,actions:forExport?'':'<button type="button" class="iconbtn" id="reprint" aria-label="Aktivität als PDF exportieren" title="Aktivität als PDF exportieren">'+icon('download')+'</button>'});
+ programId=programId&&S.programs[programId]?programId:S.active;var program=S.programs[programId],store=S.store[programId]||newStore(program),data=buildReportData(program,store.logs,store.history),previous=programId===S.active&&program.archived!==true?previousBlockMetrics(programId):{},back=returnView==="archive",hasDuration=(Array.isArray(store.history)?store.history:[]).some(function(entry){return entry&&entry.start!==null&&entry.start!==""&&reportFinite(entry.start)!=null&&entry.dur!==null&&entry.dur!==""&&entry.dur!==undefined&&reportFinite(entry.dur)!=null;}),b='<div class="owrap reportwrap progress-page"'+(!back&&!forExport?' data-main-section="progress"':'')+'>'+pageHeaderHtml(forExport?'Aktivität':'Blockauswertung',{titleId:'reporttitle',backId:back?'repback':forExport?null:'activityback',backLabel:back?'Zurück zum Archiv':'Zurück zur Aktivität',settings:!back&&!forExport,actions:forExport?'':'<button type="button" class="iconbtn" id="reprint" aria-label="Aktivität als PDF exportieren" title="Aktivität als PDF exportieren">'+icon('download')+'</button>'});
  b+='<section class="report-scope" aria-label="Betrachteter Trainingsblock"><h2>'+esc(program.name)+'</h2><p>'+(program.archived===true?'Archivierter Block':programId===S.active?'Aktueller Block':'Betrachteter Block')+' · '+(program.weeks||[]).length+' Wochen'+(artSubtitleText(program.name,program.art)?' · '+esc(artSubtitleText(program.name,program.art)):'')+'</p></section>';
  b+='<section class="rsummary" aria-label="Zusammenfassung des gesamten Trainingsblocks"><div class="rmetric rmetric-completion"><span class="rlab">Abgeschlossene Einheiten</span><span class="rval">'+data.completedSessions+'<span class="rvalsuf"> / '+data.totalPlanned+'</span></span><span class="rsub">'+data.completionPct+' % des Blocks · jede Einheit einmal</span><progress class="report-block-progress" max="100" value="'+data.completionPct+'" aria-label="Abgeschlossener Anteil des Trainingsblocks">'+data.completionPct+' %</progress></div><div class="rmetric rmetric-time"><span class="rlab">Trainingszeit</span><span class="rval">'+(hasDuration?activityDuration(data.totalDuration):'–')+'</span><span class="rsub">Dokumentierte Zeit, inkl. Fortsetzungen</span></div><div class="rmetric rmetric-weight"><span class="rlab">Bewegtes Gewicht</span><span class="rval">'+(reportVolumeAvailable(program,store.logs)?reportNumber(data.totalVolume,0):'–')+'<span class="rvalsuf"> kg</span></span><span class="rsub">Gewicht × Wiederholungen · ohne Zeitübungen</span></div></section>';
  b+='<section class="report-section" aria-labelledby="reportactivitytitle"><h2 id="reportactivitytitle">Trainingseinheiten</h2>'+reportActivityHtml(program,store.history)+'</section>';
@@ -4747,7 +4751,7 @@ function buildReport(programId,returnView,forExport){
  }else b+='<div class="rempty"><strong>Noch kein Übungsverlauf</strong>Trage im Training deine Sätze ein. Danach erscheinen hier deine ersten Vergleichswerte.'+(!back?'<button type="button" class="histbtn" data-app-section="start">Zum Training</button>':'')+'</div>';b+='</section>';
  b+='<section class="report-section report-records" aria-label="Trainingsprotokoll"><button class="rprotocollink" id="repprotocol"><span><span class="rprotocollinktitle">Trainingsprotokoll</span><span class="rprotocollinksub">Alle Wochen, Sätze und Notizen</span></span>'+icon("chevron-right")+'</button></section>';
  b+='<details class="report-method"><summary>So werden deine Werte berechnet</summary><p class="rfootnote"><b>Geschätztes 1RM:</b> Satzkraft verwendet die Epley-Formel als Vergleichswert und begrenzt die Berechnung auf höchstens 30 Wiederholungen. Der Wert ist eine Schätzung, kein Maximaltest. Zeitübungen mit Gewicht zeigen Zeit und Last gemeinsam; für sie wird kein 1RM oder Wiederholungsvolumen berechnet. Körpergewichtsübungen ohne eingetragenes Zusatzgewicht werden nicht als bewegtes Trainingsgewicht berechnet. Deload-Wochen fließen nicht in den Übungstrend ein.</p></details><p class="report-local-note">Nur lokal gespeichert · Alle Werte beziehen sich auf diesen Trainingsblock.</p>';
- b+="</div>"+(!back&&!forExport?appNavHtml("progress"):"");
+ b+="</div>";
  if(forExport)return b;
  reportListedExercises=data.exercises;
  document.getElementById("report").innerHTML=b;
@@ -6717,7 +6721,7 @@ function renderLib(){
  var shown=folderName?ids.filter(function(id){return organization.assignments[id]===planCollection;}):ids.slice();
  shown.sort(function(a,b){return a===S.active?-1:b===S.active?1:0;});
 
- var h='<div class="libbox plans-root">'+pageHeaderHtml('Pläne',{titleId:'planstitle',settings:true})+'<div class="plans-tools"><button type="button" class="smallbtn go" id="externalaibtn"'+lockedAttr+'>'+icon('plus')+' Plan hinzufügen</button></div>';
+ var h='<div class="libbox plans-root" data-main-section="plans">'+pageHeaderHtml('Pläne',{titleId:'planstitle',settings:true})+'<div class="plans-tools"><button type="button" class="smallbtn go" id="externalaibtn"'+lockedAttr+'>'+icon('plus')+' Plan hinzufügen</button></div>';
  if(locked)h+='<div class="importnotice warn">Beende dein Training, um Pläne zu ändern.</div>';
  h+='<section aria-labelledby="own-plans-title"><div class="own-plans-heading"><h2 id="own-plans-title">Meine Pläne <span class="plan-count">· '+ids.length+'</span></h2><button type="button" id="collectionnew" class="progtextaction"'+lockedAttr+'>'+icon('plus')+' Sammlung</button></div>';
  if(organization.folders.length){
@@ -6734,7 +6738,7 @@ function renderLib(){
  h+='</div></section>'+planDisclosureHtml('templates','Satzkraft-Vorlagen',PROGRAM_LIBRARY.length)+planDisclosureHtml('archive','Archiv',all.length-ids.length);
  h+='<div class="plans-footer"><button type="button" class="progtextaction" id="exercisesbtn">Übungsbibliothek</button><button type="button" class="progtextaction" id="setuphelp">So geht’s</button></div>';
  var lib=document.getElementById('lib');
- setPlanPageHtml(h+'</div>'+appNavHtml('plans'));
+ setPlanPageHtml(h+'</div>');
  lib.querySelectorAll('details[data-plan-section][open]').forEach(fillPlanSection);
 }
 function selectPlanCollection(collection){
@@ -6944,8 +6948,8 @@ function createManualProgram(config){
 }
 function startManualProgram(){syncManualCreatorForm();var s=manualCreatorState;if(!s.name.trim()){showModal("Programmname fehlt","Gib deinem neuen Programm zuerst einen Namen.",[{label:"Weiter bearbeiten",action:null}]);return;}if(s.name.trim().length>LIMITS.maxNameLen){showModal("Programmname zu lang","Der Name darf höchstens "+LIMITS.maxNameLen+" Zeichen haben.",[{label:"Weiter bearbeiten",action:null}]);return;}if(!s.days.length){showModal("Trainingstag fehlt","Wähle mindestens einen Trainingstag aus.",[{label:"Weiter bearbeiten",action:null}]);return;}var draft=createManualProgram(s),checked=parseProgram(JSON.stringify(draft));if(checked.err){showModal("Entwurf konnte nicht erstellt werden",checked.err,[{label:"OK",action:null}]);return;}openProgramDraft(draft,"manual");}
 var surfaceScrollY=0;
-function lockSurfaceScroll(){if(document.body.classList.contains("surface-locked"))return false;surfaceScrollY=window.scrollY||document.documentElement.scrollTop||0;document.body.style.top="-"+surfaceScrollY+"px";document.body.classList.add("surface-locked");return true;}
-function unlockSurfaceScroll(){if(!document.body.classList.contains("surface-locked"))return;var y=surfaceScrollY;document.body.classList.remove("surface-locked");document.body.style.top="";window.scrollTo(0,y);}
+function lockSurfaceScroll(){if(document.body.classList.contains("surface-locked"))return false;surfaceScrollY=window.scrollY||document.documentElement.scrollTop||0;document.getElementById("app").style.top="-"+surfaceScrollY+"px";document.body.classList.add("surface-locked");return true;}
+function unlockSurfaceScroll(){if(!document.body.classList.contains("surface-locked"))return;var y=surfaceScrollY;document.body.classList.remove("surface-locked");document.getElementById("app").style.top="";window.scrollTo(0,y);}
 function openLib(){guideOrigin='';setupFromGuide=false;planActionOrigin=null;libReturnFocus=document.activeElement;renderLib();lockSurfaceScroll();var lib=document.getElementById("lib");lib.classList.add("open");lib.scrollTop=0;updateSurfaceIsolation();focusSurface(lib,"#planstitle");}
 function closeLib(force){if(!force&&personalExerciseHasChanges()){showModal("Eigene Übung noch nicht gespeichert","Dein Entwurf ist noch offen.",[{label:"Weiter bearbeiten",cls:"primary",action:null},{label:"Entwurf verwerfen",action:function(){personalDraft=null;personalFormSourceId=null;closeLib();}}]);return;}personalDraft=null;personalFormSourceId=null;exerciseLibraryView="";if(!force&&editorHasUnsavedChanges()){confirmEditorExit("close");return;}rememberPlanSetup("");flushPlanSetupDraft();resetProgramEditorState();pendingProgramImport=null;importIssue=null;document.getElementById("lib").classList.remove("open");updateSurfaceIsolation();unlockSurfaceScroll();if(libReturnFocus&&document.contains(libReturnFocus))libReturnFocus.focus();libReturnFocus=null;}
 
@@ -6962,9 +6966,32 @@ document.getElementById("lib").addEventListener("input",function(event) {
 // Navigation between existing views. Workout state and rendering stay owned by
 // training-view/timers-workout; switching views never starts or pauses a session.
 var appNavigationRequest=0;
-function appNavHtml(selected){
+function initializeAppNavigation(){
+ var nav=document.getElementById("appnav");
+ var app=document.getElementById("app"),lib=document.getElementById("lib"),report=document.getElementById("report");
  var items=[{key:"start",label:"Training",icon:"dumbbell"},{key:"plans",label:"Pläne",icon:"plans"},{key:"progress",label:"Aktivität",icon:"chart"}];
- return '<nav class="appnav" aria-label="Hauptnavigation"><div class="appnav-inner">'+items.map(function(item){return '<button type="button" data-app-section="'+item.key+'"'+(selected===item.key?' aria-current="page"':'')+'>'+icon(item.icon)+'<span>'+item.label+'</span></button>';}).join('')+'</div></nav>';
+ nav.innerHTML='<div class="appnav-inner">'+items.map(function(item){
+  return '<button type="button" data-app-section="'+item.key+'">'+icon(item.icon)+'<span>'+item.label+'</span></button>';
+ }).join('')+'</div>';
+ nav.addEventListener("click",handleAppSectionClick);
+ function sync(){
+  var surface=report.classList.contains("open")?report:lib.classList.contains("open")?lib:app;
+  var page=surface.firstElementChild,section=page&&!surface.inert&&page.dataset.mainSection;
+  nav.hidden=!section;
+  nav.querySelectorAll("button").forEach(function(button){
+   if(button.dataset.appSection===section)button.setAttribute("aria-current","page");
+   else button.removeAttribute("aria-current");
+  });
+  var reportIsPage=!!(report.firstElementChild&&report.firstElementChild.dataset.mainSection);
+  report.setAttribute("role",reportIsPage?"main":"dialog");
+  if(reportIsPage)report.removeAttribute("aria-modal");else report.setAttribute("aria-modal","true");
+ }
+ // Only observe the page boundary. Set edits and scrolling never rebuild the tab bar.
+ var observer=new MutationObserver(sync);
+ [app,lib,report].forEach(function(surface){
+  observer.observe(surface,{childList:true,attributes:true,attributeFilter:["inert","class"]});
+ });
+ sync();
 }
 function appNavigationBlocked(){
  var modal=document.getElementById("modal"),notice=document.getElementById("windowNotice"),wucd=document.getElementById("wucd");
@@ -7475,6 +7502,7 @@ function maybeShowRedesignNotice(){
  showRedesignNotice();
  return true;
 }
+initializeAppNavigation();
 renderView();renderBar();
 renderLocalWindowNotice();
 requestLocalWriter();

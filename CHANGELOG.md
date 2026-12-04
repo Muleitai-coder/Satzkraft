@@ -6,6 +6,11 @@ In dieser Datei werden alle nutzerrelevanten Änderungen an Satzkraft dokumentie
 
 ## [Unreleased]
 
+## [0.41.2] – 2026-12-04
+
+- Die Wochenbalken füllen sich bei jedem Fortschrittsstand im selben Neongrün wie der aktive Wochentag.
+- Training, Pläne und Aktivität teilen sich eine einzige Menüleiste am unteren Bildschirmrand.
+
 ## [0.41.1] – 2026-12-04
 
 - Das Home-Bildschirm-Symbol verwendet die aktuellen SK-Bilddateien mit einer eigenen Cache-Adresse.

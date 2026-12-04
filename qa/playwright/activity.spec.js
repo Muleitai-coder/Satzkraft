@@ -11,28 +11,61 @@ test('Fußleiste bleibt beim Wechseln und Scrollen auf derselben Höhe', async (
     state.programs[id]={...clone(program),id,name:'Trainingsplan '+i};
     state.store[id]=clone(state.store[state.active]);
   }
+  const end=Date.now();
+  state.store[state.active].history.push({week:1,day:program.days[0].key,complete:true,start:end-1800000,end,dur:1800});
   await openWithPersistedState(page,state);
   await page.evaluate(()=>{
     for(const style of document.querySelectorAll('style')) {
-      style.textContent=style.textContent.replaceAll('env(safe-area-inset-bottom)','34px');
+      style.textContent=style.textContent.replace(/env\(safe-area-inset-bottom(?:,\s*0px)?\)/g,'34px');
     }
   });
-  const training=page.locator('#app .appnav');
-  const reference=await training.boundingBox();
+  // The installed iPhone app may give an overlay less space than the root viewport.
+  await page.addStyleTag({content:'#lib,#report{bottom:62px}'});
+  const nav=page.getByRole('navigation',{name:'Hauptnavigation'});
+  const original=await nav.elementHandle();
+  const icons=nav.locator('.ico');
+  await expect(icons).toHaveCount(3);
+  const reference=await nav.boundingBox();
+  const iconPositions=()=>icons.evaluateAll(items=>items.map(icon=>icon.getBoundingClientRect().toJSON()));
+  const referenceIcons=await iconPositions();
   expect(reference.y+reference.height).toBe(650);
-  await training.getByRole('button',{name:'Pläne'}).click();
-  for(const [id,next] of [['lib','Aktivität'],['report','Training']]){
-    const pane=page.locator('#'+id);
-    const nav=pane.getByRole('navigation',{name:'Hauptnavigation'});
-    if(id==='report')await pane.getByRole('button',{name:'Workouts',exact:true}).click();
-    await expect(nav).toBeVisible();
+  await expect(nav).toHaveCSS('padding-bottom','34px');
+  async function checkFooter(current){
+    await expect(nav.getByRole('button',{name:current})).toHaveAttribute('aria-current','page');
+    expect(await nav.evaluate((node,initial)=>node===initial,original)).toBe(true);
     expect(await nav.boundingBox()).toEqual(reference);
+    expect(await iconPositions()).toEqual(referenceIcons);
+  }
+  async function checkScroll(id,current){
+    const pane=page.locator('#'+id);
+    expect(await pane.evaluate(el=>el.getBoundingClientRect().bottom)).toBe(588);
+    await checkFooter(current);
     await pane.evaluate(el=>{el.scrollTop=el.scrollHeight;});
     expect(await pane.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
-    expect(await nav.boundingBox()).toEqual(reference);
-    await nav.getByRole('button',{name:next}).click();
+    await checkFooter(current);
   }
-  expect(await training.boundingBox()).toEqual(reference);
+  await checkFooter('Training');
+  await nav.getByRole('button',{name:'Pläne'}).click();
+  await checkScroll('lib','Pläne');
+  const plans=page.locator('#lib');
+  await plans.getByRole('button',{name:'Ansehen',exact:true}).first().click();
+  await expect(plans.locator('#planoverviewback')).toBeVisible();
+  await expect(page.locator('#appnav')).toBeHidden();
+  await plans.locator('#planoverviewback').click();
+  await checkFooter('Pläne');
+  await nav.getByRole('button',{name:'Aktivität'}).click();
+  const report=page.locator('#report');
+  await expect(report).toHaveRole('main');
+  await expect(report).not.toHaveAttribute('aria-modal','true');
+  await report.getByRole('button',{name:'Einstellungen',exact:true}).click();
+  await expect(page.locator('#modal')).toBeVisible();
+  await expect(page.locator('#appnav')).toBeHidden();
+  await page.locator('#modal [data-settings-back]').click();
+  await checkFooter('Aktivität');
+  await report.getByRole('button',{name:'Workouts',exact:true}).click();
+  await checkScroll('report','Aktivität');
+  await nav.getByRole('button',{name:'Training'}).click();
+  await checkFooter('Training');
 });
 
 test('Workout-Aktivität behält die Gesamtbilanz und exportiert genau den gewählten Verlauf', async ({ page }, testInfo) => {
@@ -53,7 +86,7 @@ test('Workout-Aktivität behält die Gesamtbilanz und exportiert genau den gewä
   seed(store, 3, '2026-03-19T11:00:00Z', 42);
   seed(state.store.alt, 1, '2025-12-29T11:00:00Z', 30);
   await openWithPersistedState(page, state);
-  await page.locator('#app [data-app-section="progress"]').click();
+  await page.getByRole('navigation',{name:'Hauptnavigation'}).getByRole('button',{name:'Aktivität'}).click();
 
   // Capture the data passed to the actual renderer so plan, date and set assertions
   // exercise the same button and PDF that a user saves.

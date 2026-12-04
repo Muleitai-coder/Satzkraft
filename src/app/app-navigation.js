@@ -1,9 +1,32 @@
 // Navigation between existing views. Workout state and rendering stay owned by
 // training-view/timers-workout; switching views never starts or pauses a session.
 var appNavigationRequest=0;
-function appNavHtml(selected){
+function initializeAppNavigation(){
+ var nav=document.getElementById("appnav");
+ var app=document.getElementById("app"),lib=document.getElementById("lib"),report=document.getElementById("report");
  var items=[{key:"start",label:"Training",icon:"dumbbell"},{key:"plans",label:"Pläne",icon:"plans"},{key:"progress",label:"Aktivität",icon:"chart"}];
- return '<nav class="appnav" aria-label="Hauptnavigation"><div class="appnav-inner">'+items.map(function(item){return '<button type="button" data-app-section="'+item.key+'"'+(selected===item.key?' aria-current="page"':'')+'>'+icon(item.icon)+'<span>'+item.label+'</span></button>';}).join('')+'</div></nav>';
+ nav.innerHTML='<div class="appnav-inner">'+items.map(function(item){
+  return '<button type="button" data-app-section="'+item.key+'">'+icon(item.icon)+'<span>'+item.label+'</span></button>';
+ }).join('')+'</div>';
+ nav.addEventListener("click",handleAppSectionClick);
+ function sync(){
+  var surface=report.classList.contains("open")?report:lib.classList.contains("open")?lib:app;
+  var page=surface.firstElementChild,section=page&&!surface.inert&&page.dataset.mainSection;
+  nav.hidden=!section;
+  nav.querySelectorAll("button").forEach(function(button){
+   if(button.dataset.appSection===section)button.setAttribute("aria-current","page");
+   else button.removeAttribute("aria-current");
+  });
+  var reportIsPage=!!(report.firstElementChild&&report.firstElementChild.dataset.mainSection);
+  report.setAttribute("role",reportIsPage?"main":"dialog");
+  if(reportIsPage)report.removeAttribute("aria-modal");else report.setAttribute("aria-modal","true");
+ }
+ // Only observe the page boundary. Set edits and scrolling never rebuild the tab bar.
+ var observer=new MutationObserver(sync);
+ [app,lib,report].forEach(function(surface){
+  observer.observe(surface,{childList:true,attributes:true,attributeFilter:["inert","class"]});
+ });
+ sync();
 }
 function appNavigationBlocked(){
  var modal=document.getElementById("modal"),notice=document.getElementById("windowNotice"),wucd=document.getElementById("wucd");

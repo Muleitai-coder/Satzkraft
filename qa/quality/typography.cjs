@@ -76,25 +76,26 @@ async function check() {
       regressions++;
       console.log('ABWEICHUNG ' + label + ': ' + actual + ' (Soll ' + expected + ')');
     }
-    async function navigation(surface) {
+    const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
+    async function checkNavigation() {
       for (const name of ['Training', 'Pläne', 'Aktivität']) {
-        const button = surface.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name, exact: true });
+        const button = nav.getByRole('button', { name, exact: true });
         await compare('Tab ' + name, button.locator('span'), 'navigation');
       }
     }
-    const app = page.locator('#app'), plans = page.locator('#lib'), report = page.locator('#report');
-    await navigation(app);
-    await app.getByRole('button', { name: 'Pläne', exact: true }).click();
+    const plans = page.locator('#lib'), report = page.locator('#report');
+    await checkNavigation();
+    await nav.getByRole('button', { name: 'Pläne', exact: true }).click();
     await compare('Titel Pläne', plans.getByRole('heading', { name: 'Pläne', exact: true }), 'pageTitle');
-    await navigation(plans);
+    await checkNavigation();
     await plans.locator('[data-edit]').first().click();
     for (const name of ['Training', 'Wochen', 'Details']) {
       await compare('Programmeditor ' + name, plans.getByRole('tab', { name, exact: true }), 'button');
     }
     await plans.locator('#editorback').click();
-    await plans.getByRole('button', { name: 'Aktivität', exact: true }).click();
+    await nav.getByRole('button', { name: 'Aktivität', exact: true }).click();
     await compare('Titel Aktivität', report.getByRole('heading', { name: 'Aktivität', exact: true }), 'pageTitle');
-    await navigation(report);
+    await checkNavigation();
     for (const id of ['overview', 'workouts']) {
       await compare('Aktivitätsansicht ' + id, report.locator('#activity-view-' + id), 'button');
     }
@@ -111,7 +112,7 @@ async function check() {
     await compare('Wochentag und Workoutname', report.locator('.activity-workout-title').first(), 'body');
     await compare('Auswahl als PDF exportieren', report.locator('#activity-pdf'), 'button');
     await compare('Einheit der Workoutdauer', report.locator('.activity-duration .rvalsuf').first(), 'secondary');
-    await report.getByRole('button', { name: 'Pläne', exact: true }).click();
+    await nav.getByRole('button', { name: 'Pläne', exact: true }).click();
     await plans.locator('#plan-section-archive').click();
     await plans.locator('[data-report-program="typografiearchiv"]').click();
     const weight = report.locator('.rmetric-weight .rval'), time = report.locator('.rmetric-time .rval');
