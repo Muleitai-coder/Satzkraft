@@ -28,11 +28,9 @@ html[data-theme="light"] .brand .brand-light{display:block}
 .blockrir{font-size:11px;text-transform:none;letter-spacing:0}
 .blocknote{font-size:14px;line-height:1.5;margin-top:10px}
 .rail{margin-top:12px;gap:6px}
-.railslot.cur .railbar{height:8px;background:var(--accfill);box-shadow:none;animation:none}
 .railnav{border-radius:12px}
 .wday{border-radius:10px;min-height:58px;justify-content:center}
 .wday.active{box-shadow:none;border-color:var(--acc)}
-html[data-theme="light"] .railslot.cur .railbar{border:1px solid var(--ink)}
 .todayhdr{margin:28px 0 14px;align-items:flex-end}
 .training-day{font:500 13px/1.4 var(--font);color:var(--muted);margin-bottom:3px}
 .todayhdr h2{font-size:22px;line-height:1.2;margin:0;letter-spacing:-.02em}

@@ -30,8 +30,8 @@ app.addEventListener("click",function(e){
  if(b.dataset.holdEx){startHold(b.dataset.holdEx);return;}
  if(b.dataset.holdRow!=null){if(restPhase==="hold"&&restExId===b.dataset.holdRow)finishHold();else startHold(b.dataset.holdRow);return;}
  if(b.dataset.collapsePrev||b.dataset.expandPrev){toggleTrainingPreview(b);return;}
- if(b.dataset.expandDone){var expanded=findEx(b.dataset.expandDone);if(expanded){expandedDoneExercises[expanded.id]=true;var compact=document.getElementById("card-"+expanded.id);if(compact)replaceCardKeepingViewport(compact,exCardHtml(expanded),compact);applyLocks(expanded);}return;}
- if(b.dataset.collapseDone){var collapsed=findEx(b.dataset.collapseDone);if(collapsed){delete expandedDoneExercises[collapsed.id];cancelDoneCollapse(collapsed.id);var full=document.getElementById("card-"+collapsed.id);if(full)replaceCardKeepingViewport(full,exCardHtml(collapsed),full);}return;}
+ if(b.dataset.expandDone){var expanded=findEx(b.dataset.expandDone);if(expanded){expandedDoneExercises[expanded.id]=true;var compact=document.getElementById("card-"+expanded.id);if(compact)replaceToggledTrainingCard(compact,exCardHtml(expanded),b);applyLocks(expanded);}return;}
+ if(b.dataset.collapseDone){var collapsed=findEx(b.dataset.collapseDone);if(collapsed){delete expandedDoneExercises[collapsed.id];cancelDoneCollapse(collapsed.id);var full=document.getElementById("card-"+collapsed.id);if(full)replaceToggledTrainingCard(full,exCardHtml(collapsed),b);}return;}
  if(b.dataset.plates){var plateEx=findEx(b.dataset.plates);if(plateEx)showPlateCalculator(plateEx);return;}
  if(b.dataset.exmenu){var menuEx=findEx(b.dataset.exmenu);if(menuEx)showExerciseMenu(menuEx);return;}
  if(b.dataset.note){var noteEx=findEx(b.dataset.note);if(noteEx)showExerciseNote(noteEx);return;}

@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const navigationSource = fs.readFileSync(path.join(__dirname, '../src/app/app-navigation.js'), 'utf8');
 const librarySource = fs.readFileSync(path.join(__dirname, '../src/app/library-view.js'), 'utf8');
+const personalDraftGuardSource = librarySource.slice(librarySource.indexOf('function syncPersonalExerciseForm()'), librarySource.indexOf('function leavePersonalExerciseForm()'));
 const closeLibrarySource = librarySource.slice(librarySource.indexOf('function closeLib(force)'), librarySource.indexOf('\ndocument.getElementById("lib").addEventListener("input"'));
 
 function harness() {
@@ -38,6 +39,7 @@ function harness() {
     icon: name => name
   };
   vm.createContext(context);
+  vm.runInContext(personalDraftGuardSource, context);
   vm.runInContext(closeLibrarySource, context);
   vm.runInContext(navigationSource, context);
   return { context, surfaces, calls, finishLoad };
@@ -60,8 +62,10 @@ test('navigation respects existing personal-exercise and program-editor draft gu
   for (const kind of ['personal', 'editor']) {
     const { context, surfaces, calls } = harness();
     surfaces.lib.classList.add('open');
-    if (kind === 'personal') context.personalDraft = { name: 'Mein Entwurf' };
-    else context.editorDirty = true;
+    if (kind === 'personal') {
+      context.personalInitialJSON = JSON.stringify({ name: '' });
+      context.personalDraft = { name: 'Mein Entwurf' };
+    } else context.editorDirty = true;
     assert.equal(await context.navigateAppSection('progress'), false);
     assert.equal(surfaces.lib.classList.contains('open'), true);
     assert.equal(surfaces.report.classList.contains('open'), false);

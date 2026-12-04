@@ -149,8 +149,8 @@ function activityRender(focusId) {
  var page=view.render(selection,activityData);
  report.innerHTML='<div class="owrap reportwrap progress-page activity-page">'+pageHeaderHtml("Aktivität",{titleId:"reporttitle",settings:true,actions:page.actions})+
   '<div class="segmented-control activity-views" role="group" aria-label="Ansicht innerhalb von Aktivität">'+switches+'</div>'+
-  '<div id="activity-view-content" role="region" aria-labelledby="activity-view-'+view.id+'">'+page.content+'</div>'+
-  appNavHtml("progress")+'</div>';
+  '<div id="activity-view-content" role="region" aria-labelledby="activity-view-'+view.id+'">'+page.content+'</div></div>'+
+  appNavHtml("progress");
  report.scrollTop=scroll;
  if(focusId){
   var target=document.getElementById(focusId);

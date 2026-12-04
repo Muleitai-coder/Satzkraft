@@ -6,6 +6,13 @@ In dieser Datei werden alle nutzerrelevanten Änderungen an Satzkraft dokumentie
 
 ## [Unreleased]
 
+## [0.41.1] – 2026-12-04
+
+- Das Home-Bildschirm-Symbol verwendet die aktuellen SK-Bilddateien mit einer eigenen Cache-Adresse.
+- Volle und anteilige Wochenbalken zeigen den Trainingsfortschritt in Grün. Die gewählte Woche hat einen separaten Rahmen.
+- Beim Öffnen oder Schließen einer Übung behalten benachbarte Satzfelder ihren Inhalt und ihre Darstellung.
+- In Pläne und Aktivität bleibt die Fußleiste beim Scrollen und Wechseln auf derselben Höhe wie im Training.
+
 ## [0.41.0] – 2026-12-04 · Berlin Neon
 
 - Die bestehende Webadresse öffnet Berlin Neon mit den Bereichen Training, Pläne und Aktivität.

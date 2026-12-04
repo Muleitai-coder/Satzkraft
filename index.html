@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png?v=berlin-neon-1">
 <style>
 /* Lokale Schriften statt Google-CDN, damit die App offline vollständig funktioniert */
 @font-face{font-family:'Hanken Grotesk';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/hanken-grotesk-latin.woff2) format('woff2')}
@@ -341,7 +341,8 @@ body.surface-locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .inp:disabled{opacity:.4}
 .srows{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .srow{display:flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:10px;padding:4px 6px}
-.srow.full{background:var(--accg);border-color:var(--accl);animation:setpulse .28s ease-out}
+.srow.full{background:var(--accg);border-color:var(--accl)}
+.srow.set-just-completed{animation:setpulse .28s ease-out}
 .srow .slbl{font:var(--type-metadata);color:var(--muted);width:24px;flex-shrink:0}
 .srow .inp{flex:1}
 .srow .unit{font:var(--type-metadata);color:var(--muted);flex-shrink:0}
@@ -384,9 +385,8 @@ body.surface-locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .programheadtools{display:flex;align-items:center;gap:5px;margin-left:auto}
 @keyframes setpulse{0%{background:var(--accl);transform:scale(.99)}100%{background:var(--accg);transform:scale(1)}}
 @keyframes checkpop{0%{transform:scale(.72)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
-@keyframes glow{0%,100%{box-shadow:0 0 0 3px var(--accg),0 0 12px var(--accl)}50%{box-shadow:0 0 0 4px var(--accg),0 0 22px var(--accl)}}
 @media(prefers-reduced-motion:reduce){
- .srow.full,.chk.done,.edexercise.live-reordered,.railslot.cur .railbar{animation:none}
+ .srow.full,.chk.done,.edexercise.live-reordered{animation:none}
  .bar,.bar .fill,.restfill,.restbar.holdmode .restfill,.rprotocollink,.editorbox.editing-exercise .edexercise,.programcreate>summary:after,.pvchev,.versionentry>summary:after,.reorderrow,.tplcard,.createtile,.railbar,.exrowd{transition:none}
 }
 .legend{margin-top:30px;background:none;border:0;padding:4px;font-size:10px;color:var(--muted);line-height:1.5;text-align:center}
@@ -986,11 +986,9 @@ html[data-theme="light"] .edexercise.pendingreplacement,html[data-theme="light"]
 #app .wstrip .wday.train{min-width:var(--touch-target)}
 .railbar{display:block;width:100%;height:6px;border-radius:3px;background:var(--hair);position:relative;overflow:hidden;transition:.2s}
 .railfill{position:absolute;left:0;top:0;bottom:0;background:var(--accd);border-radius:3px}
-.railfill.full{background:var(--acc)}
+.railfill.full{background:var(--accent-mark)}
 .railslot.deload .railbar{background:var(--coreg)}
-.railslot.cur .railbar{height:11px;background:var(--up);box-shadow:0 0 0 3px var(--accg),0 0 14px var(--accl);animation:glow 2.4s ease-in-out infinite}
-.railslot.cur .railfill{background:var(--acc)}
-@media(prefers-reduced-motion:reduce){.railslot.cur .railbar{animation:none}}
+.railslot.cur .railbar{height:8px;outline:1px solid var(--ink);outline-offset:1px}
 .railnav{flex:none;width:44px;height:44px;border:1px solid var(--hair2);border-radius:999px;background:transparent;color:var(--ink2);display:grid;place-items:center;cursor:pointer;padding:0}
 .railnav:disabled{opacity:.3}
 .railnav .ico{width:16px;height:16px}
@@ -1148,11 +1146,9 @@ html[data-theme="light"] .brand .brand-light{display:block}
 .blockrir{font-size:11px;text-transform:none;letter-spacing:0}
 .blocknote{font-size:14px;line-height:1.5;margin-top:10px}
 .rail{margin-top:12px;gap:6px}
-.railslot.cur .railbar{height:8px;background:var(--accfill);box-shadow:none;animation:none}
 .railnav{border-radius:12px}
 .wday{border-radius:10px;min-height:58px;justify-content:center}
 .wday.active{box-shadow:none;border-color:var(--acc)}
-html[data-theme="light"] .railslot.cur .railbar{border:1px solid var(--ink)}
 .todayhdr{margin:28px 0 14px;align-items:flex-end}
 .training-day{font:500 13px/1.4 var(--font);color:var(--muted);margin-bottom:3px}
 .todayhdr h2{font-size:22px;line-height:1.2;margin:0;letter-spacing:-.02em}
@@ -1204,7 +1200,13 @@ html[data-theme="light"] .railslot.cur .railbar{border:1px solid var(--ink)}
 .appnav button:hover{background:var(--panel)}
 body:not(.training):not(.correcting) #bar{bottom:calc(var(--appnav-height) + env(safe-area-inset-bottom));padding-bottom:10px}
 body:not(.training):not(.correcting) #app>.wrap{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
-.libbox:has(>.appnav),.reportwrap:has(>.appnav){padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+/* In a scrolling overlay, anchor the footer to that scrollport. The footer
+   owns the bottom safe area; the page content stays above it. */
+@media screen{
+ :is(#lib,#report).open:has(> .appnav){display:flex;flex-direction:column}
+ :is(#lib,#report) > :is(.libbox,.reportwrap):has(+ .appnav){flex:none;padding-bottom:var(--space-6)}
+ :is(#lib,#report) > .appnav{position:sticky;bottom:0;flex:none;margin-top:auto}
+}
 .topright .brand{width:180px;height:auto}
 .hdr>.topright{margin-bottom:16px}
 .nav-page-head .topright{margin-bottom:0;gap:8px}
@@ -1887,7 +1889,7 @@ var DEFAULT_PROGRAM={
  ]
 };
 
-var APP_VERSION="0.41.0";
+var APP_VERSION="0.41.1";
 
 var KEY="cali-plan-v3";
 var DATA_SCHEMA_VERSION=5;
@@ -3063,9 +3065,21 @@ function cancelDoneCollapse(exid){var t=doneCollapseTimers[exid];if(t){clearTime
 function cancelAllDoneCollapse(){Object.keys(doneCollapseTimers).forEach(cancelDoneCollapse);}
 function replaceCardKeepingViewport(card,html){
  var preferredAnchor=arguments[2],following=card&&card.nextElementSibling;while(following&&!(following.matches&&following.matches(".ex")))following=following.nextElementSibling;var anchor=preferredAnchor||(document.activeElement&&document.activeElement.closest?document.activeElement.closest(".ex"):null)||following||card,anchorId=anchor&&anchor.id,top=anchor?anchor.getBoundingClientRect().top:null,root=document.documentElement,body=document.body;
- if(top!=null){if(!cardViewportAnchorState)cardViewportAnchorState={root:root.style.overflowAnchor,body:body.style.overflowAnchor};root.style.overflowAnchor="none";body.style.overflowAnchor="none";}card.outerHTML=html;restoreTimeDrafts();
- var nextAnchor=anchor===card&&anchorId?document.getElementById(anchorId):anchor;if(nextAnchor&&top!=null&&document.body.contains(nextAnchor)){var delta=nextAnchor.getBoundingClientRect().top-top;if(Math.abs(delta)>.5)window.scrollBy(0,delta);}
+ if(top!=null){if(!cardViewportAnchorState)cardViewportAnchorState={root:root.style.overflowAnchor,body:body.style.overflowAnchor};root.style.overflowAnchor="none";body.style.overflowAnchor="none";}
+ card.outerHTML=html;
+ var replacement=document.getElementById(card.id);
+ if(replacement)restoreTimeDrafts(replacement);
+ var nextAnchor=anchor===card&&anchorId?replacement:anchor;if(nextAnchor&&top!=null&&document.body.contains(nextAnchor)){var delta=nextAnchor.getBoundingClientRect().top-top;if(Math.abs(delta)>.5)window.scrollBy(0,delta);}
  if(top!=null){var version=++cardViewportAnchorVersion,restore=function(){if(version!==cardViewportAnchorVersion)return;var state=cardViewportAnchorState;cardViewportAnchorState=null;if(state){root.style.overflowAnchor=state.root;body.style.overflowAnchor=state.body;}};if(window.requestAnimationFrame)window.requestAnimationFrame(restore);else setTimeout(restore,0);}
+ return replacement;
+}
+function replaceToggledTrainingCard(card,html,button){
+ var focused=document.activeElement===button;
+ var replacement=replaceCardKeepingViewport(card,html,card);
+ if(focused&&replacement){
+  var toggle=replacement.matches("button")?replacement:replacement.querySelector(".cardcollapse,.cardexpand");
+  if(toggle)toggle.focus({preventScroll:true});
+ }
 }
 function collapseDoneCard(ex){
  cancelDoneCollapse(ex.id);
@@ -3121,13 +3135,10 @@ function exRowHtml(ex,ei){
 }
 function toggleTrainingPreview(button) {
  var id=button.dataset.expandPrev||button.dataset.collapsePrev,opening=!!button.dataset.expandPrev;
- var focused=button===document.activeElement;
+ var ex=findEx(id),card=document.getElementById("card-"+id);
+ if(!ex||!card||(!opening&&exerciseHasTimeDraft(ex)))return;
  if(opening)expandedPreviewRows[id]=true;else delete expandedPreviewRows[id];
- renderView();
- if(focused){
-  var card=document.getElementById("card-"+id),target=card&&(opening?card.querySelector("[data-collapse-prev]"):card);
-  if(target)target.focus({preventScroll:true});
- }
+ replaceToggledTrainingCard(card,opening||correctionActive()?exCardHtml(ex):exRowHtml(ex),button);
 }
 function weekStepLabel(week,number,count,fraction){
  return 'Woche '+number+' von '+count+' · '+(week.label||week.phase)+' · '+Math.round(fraction*100)+' % abgeschlossen';
@@ -3290,7 +3301,7 @@ function onSetInput(t){if(typeof localWriteBlocked==="function"&&localWriteBlock
  else if(v!==t.value)t.value=v;
  if(typeof correctionActive==="function"&&correctionActive()){
   var corrected=getSets(ex);corrected[i]=Object.assign({},corrected[i]);corrected[i][isW?"weight":"reps"]=v;writeSets(ex,corrected);save();if(typeof updateTargetWeightUi==="function")updateTargetWeightUi(ex);
-  var correctedRow=document.getElementById("row-"+exid+"-"+i);if(correctedRow)correctedRow.classList.toggle("full",setComplete(ex,corrected[i]));updateCard(ex);updateProgressUI();return;
+  updateSetRowCompletion(exid,i,setComplete(ex,corrected[i]));updateCard(ex);updateProgressUI();return;
  }
  if(!active())return;
  var sets=getSets(ex);if(setInputLocked(ex,i,sets,firstOpenSet(ex,sets))){var stored=sets[i]&&sets[i][isW?"weight":"reps"]||"";if(!isW&&isTime(ex))setTimeInputValue(t,ex,stored);else t.value=stored;applyLocks(ex);return;}
@@ -3301,11 +3312,17 @@ function onSetInput(t){if(typeof localWriteBlocked==="function"&&localWriteBlock
  var nowComplete=setComplete(ex,sets[i]);scheduleAutoRest(ex,i,wasComplete,nowComplete);
  if(!wasComplete&&nowComplete&&typeof requestPersistentStorageOnce==="function")requestPersistentStorageOnce();
  writeSets(ex,sets);save();if(typeof updateTargetWeightUi==="function")updateTargetWeightUi(ex);
- var row=document.getElementById("row-"+exid+"-"+i);if(row)row.classList.toggle("full",setComplete(ex,sets[i]));
+ updateSetRowCompletion(exid,i,nowComplete);
  var focusedSet=restPhase==="set"&&restExId===exid&&i===restNextSet;
  updateCard(ex);applyLocks(ex);
  if(focusedSet){if(firstOpenSet(ex,sets)>=sets.length)stopRest();else renderBar();}
  updateProgressUI();maybeAskDone();
+}
+function updateSetRowCompletion(exid,index,complete){
+ var row=document.getElementById("row-"+exid+"-"+index);
+ if(!row||row.classList.contains("full")===complete)return;
+ row.classList.toggle("full",complete);
+ row.classList.toggle("set-just-completed",complete);
 }
 function previousSetValue(sets,index,field){for(var j=index-1;j>=0;j--){var value=sets[j]&&sets[j][field];if(value!=null&&value!=="")return String(value);}return"";}
 function onSetChange(t){
@@ -3346,9 +3363,9 @@ function rememberTimeDraft(t,persistDraft){
 function captureTimeDrafts(){
  document.querySelectorAll('input[data-time-draft="1"]').forEach(function(t){if(t._timeDraftState===S&&t._timeDraftProgram===S.active&&t._timeDraftKey===timeDraftKey(t))rememberTimeDraft(t,false);});
 }
-function restoreTimeDrafts(){
+function restoreTimeDrafts(scope){
  S.timeDrafts=sanitizeTimeDrafts(S.timeDrafts,PROG(),S.logs);
- document.querySelectorAll('input[data-set-kind="rep"]').forEach(function(t){var ex=timeFieldExercise(t),key=timeDraftKey(t),draft=S.timeDrafts[key];if(!ex)return;if(draft){t.value=draft.value;t.dataset.clockDigits=draft.digits;t.dataset.timeDraft="1";t._timeDraftState=S;t._timeDraftProgram=S.active;t._timeDraftKey=key;t._timeDraftBase=draft.base;}else if(t.dataset.timeDraft==="1"){delete t.dataset.timeDraft;delete t.dataset.clockDigits;setTimeInputValue(t,ex,timeDraftBase(t,ex));}updateTimeDraftNotice(t);});
+ (scope||document).querySelectorAll('input[data-set-kind="rep"]').forEach(function(t){var ex=timeFieldExercise(t),key=timeDraftKey(t),draft=S.timeDrafts[key];if(!ex)return;if(draft){t.value=draft.value;t.dataset.clockDigits=draft.digits;t.dataset.timeDraft="1";t._timeDraftState=S;t._timeDraftProgram=S.active;t._timeDraftKey=key;t._timeDraftBase=draft.base;}else if(t.dataset.timeDraft==="1"){delete t.dataset.timeDraft;delete t.dataset.clockDigits;setTimeInputValue(t,ex,timeDraftBase(t,ex));}updateTimeDraftNotice(t);});
 }
 function clearTimeDraft(t){var key=timeDraftKey(t);if(key&&S.timeDrafts)delete S.timeDrafts[key];delete t.dataset.clockDigits;delete t.dataset.timeDraft;delete t._timeDraftState;updateTimeDraftNotice(t);}
 function placeTimeCaret(t){if(!t)return;var end=String(t.value||"").length;try{t.setSelectionRange(end,end);}catch(e){}}
@@ -3404,6 +3421,7 @@ function showModal(title,msg,btns,returnTo){
  var m=document.getElementById("modal");m.innerHTML=h+'</div></div>';openModalSurface(m,null,returnTo);
 }
 var VERSION_HISTORY=[
+ {version:"v0.41.1",date:"04.12.2026",changes:["Die Wochenbalken zeigen den Trainingsfortschritt in Grün. Eine Kontur markiert die gewählte Woche.","Beim Auf- und Zuklappen einer Übung bleiben die benachbarten Satzzeilen ruhig. Die Fußleiste in Pläne und Aktivität bleibt beim Scrollen am unteren Rand.","Die Web-App verweist für den Home-Bildschirm auf das aktuelle SK-Signet."]},
  {version:"v0.41.0",date:"04.12.2026",changes:["Berlin Neon bündelt Training, Pläne und Aktivität. Beim ersten Öffnen zeigt dir Satzkraft den aktiven Plan und die gespeicherten Trainingswerte auf diesem Gerät.","Unter Aktivität kannst du deine Workouts nach Zeitraum und Trainingsplan filtern und als detailliertes PDF exportieren."]},
  {version:"v0.40.0",date:"30.10.2026",note:"Lokaler Entwicklungsstand; nicht auf GitHub oder Netlify veröffentlicht.",changes:["Eine kurze Anleitung begleitet deinen eigenen Plan in drei Schritten: vorbereiten, bei deiner KI einfügen und die Antwort prüfen. Deine Texte bleiben beim Wechsel zur KI auf diesem Gerät erhalten.","Vorhandene Pläne und neue Trainingswünsche erhalten passende KI-Anweisungen. Fehler lassen sich mit einem kopierbaren Korrekturtext an die KI zurückgeben.","Eigene Warm-up- und Cool-down-Übungen sind frei benennbar. Nicht unterstützte Planangaben werden vor dem Speichern ausdrücklich gezeigt.","Die Übungsbibliothek ist kompakter und öffnet keine Tastatur ungefragt. Einstellungen und Importvorschau sind überarbeitet.","Die Trainingspause funktioniert mit einem normalen Tipp. Unbestätigte Zeiteingaben bleiben bei Unterbrechungen als Entwurf erhalten.","Ein kleines iPhone-Widget öffnet die Trainingsansicht. Es startet kein Training und zeigt keine persönlichen Trainingsdaten."]},
  {version:"v0.39.0",date:"25.10.2026",changes:["Beschädigte Trainingsdaten bleiben in einem geschützten Rettungsmodus erhalten.","Backups bleiben nach dem Löschen von Vorblöcken und mit mehr als 50 Programmen wiederherstellbar.","Vor einer Wiederherstellung wird die gespeicherte Sicherheitskopie ausdrücklich bestätigt.","Gemeinsame Quellstruktur für Web und iPhone mit zentralen Designregeln und geprüfter Build-Aktualität.","Seitenzoom ist für bessere Lesbarkeit wieder möglich."]},
@@ -4550,8 +4568,8 @@ function activityRender(focusId) {
  var page=view.render(selection,activityData);
  report.innerHTML='<div class="owrap reportwrap progress-page activity-page">'+pageHeaderHtml("Aktivität",{titleId:"reporttitle",settings:true,actions:page.actions})+
   '<div class="segmented-control activity-views" role="group" aria-label="Ansicht innerhalb von Aktivität">'+switches+'</div>'+
-  '<div id="activity-view-content" role="region" aria-labelledby="activity-view-'+view.id+'">'+page.content+'</div>'+
-  appNavHtml("progress")+'</div>';
+  '<div id="activity-view-content" role="region" aria-labelledby="activity-view-'+view.id+'">'+page.content+'</div></div>'+
+  appNavHtml("progress");
  report.scrollTop=scroll;
  if(focusId){
   var target=document.getElementById(focusId);
@@ -4729,7 +4747,7 @@ function buildReport(programId,returnView,forExport){
  }else b+='<div class="rempty"><strong>Noch kein Übungsverlauf</strong>Trage im Training deine Sätze ein. Danach erscheinen hier deine ersten Vergleichswerte.'+(!back?'<button type="button" class="histbtn" data-app-section="start">Zum Training</button>':'')+'</div>';b+='</section>';
  b+='<section class="report-section report-records" aria-label="Trainingsprotokoll"><button class="rprotocollink" id="repprotocol"><span><span class="rprotocollinktitle">Trainingsprotokoll</span><span class="rprotocollinksub">Alle Wochen, Sätze und Notizen</span></span>'+icon("chevron-right")+'</button></section>';
  b+='<details class="report-method"><summary>So werden deine Werte berechnet</summary><p class="rfootnote"><b>Geschätztes 1RM:</b> Satzkraft verwendet die Epley-Formel als Vergleichswert und begrenzt die Berechnung auf höchstens 30 Wiederholungen. Der Wert ist eine Schätzung, kein Maximaltest. Zeitübungen mit Gewicht zeigen Zeit und Last gemeinsam; für sie wird kein 1RM oder Wiederholungsvolumen berechnet. Körpergewichtsübungen ohne eingetragenes Zusatzgewicht werden nicht als bewegtes Trainingsgewicht berechnet. Deload-Wochen fließen nicht in den Übungstrend ein.</p></details><p class="report-local-note">Nur lokal gespeichert · Alle Werte beziehen sich auf diesen Trainingsblock.</p>';
- b+=(!back&&!forExport?appNavHtml("progress"):"")+"</div>";
+ b+="</div>"+(!back&&!forExport?appNavHtml("progress"):"");
  if(forExport)return b;
  reportListedExercises=data.exercises;
  document.getElementById("report").innerHTML=b;
@@ -6716,7 +6734,7 @@ function renderLib(){
  h+='</div></section>'+planDisclosureHtml('templates','Satzkraft-Vorlagen',PROGRAM_LIBRARY.length)+planDisclosureHtml('archive','Archiv',all.length-ids.length);
  h+='<div class="plans-footer"><button type="button" class="progtextaction" id="exercisesbtn">Übungsbibliothek</button><button type="button" class="progtextaction" id="setuphelp">So geht’s</button></div>';
  var lib=document.getElementById('lib');
- setPlanPageHtml(h+appNavHtml('plans')+'</div>');
+ setPlanPageHtml(h+'</div>'+appNavHtml('plans'));
  lib.querySelectorAll('details[data-plan-section][open]').forEach(fillPlanSection);
 }
 function selectPlanCollection(collection){
@@ -7017,8 +7035,8 @@ app.addEventListener("click",function(e){
  if(b.dataset.holdEx){startHold(b.dataset.holdEx);return;}
  if(b.dataset.holdRow!=null){if(restPhase==="hold"&&restExId===b.dataset.holdRow)finishHold();else startHold(b.dataset.holdRow);return;}
  if(b.dataset.collapsePrev||b.dataset.expandPrev){toggleTrainingPreview(b);return;}
- if(b.dataset.expandDone){var expanded=findEx(b.dataset.expandDone);if(expanded){expandedDoneExercises[expanded.id]=true;var compact=document.getElementById("card-"+expanded.id);if(compact)replaceCardKeepingViewport(compact,exCardHtml(expanded),compact);applyLocks(expanded);}return;}
- if(b.dataset.collapseDone){var collapsed=findEx(b.dataset.collapseDone);if(collapsed){delete expandedDoneExercises[collapsed.id];cancelDoneCollapse(collapsed.id);var full=document.getElementById("card-"+collapsed.id);if(full)replaceCardKeepingViewport(full,exCardHtml(collapsed),full);}return;}
+ if(b.dataset.expandDone){var expanded=findEx(b.dataset.expandDone);if(expanded){expandedDoneExercises[expanded.id]=true;var compact=document.getElementById("card-"+expanded.id);if(compact)replaceToggledTrainingCard(compact,exCardHtml(expanded),b);applyLocks(expanded);}return;}
+ if(b.dataset.collapseDone){var collapsed=findEx(b.dataset.collapseDone);if(collapsed){delete expandedDoneExercises[collapsed.id];cancelDoneCollapse(collapsed.id);var full=document.getElementById("card-"+collapsed.id);if(full)replaceToggledTrainingCard(full,exCardHtml(collapsed),b);}return;}
  if(b.dataset.plates){var plateEx=findEx(b.dataset.plates);if(plateEx)showPlateCalculator(plateEx);return;}
  if(b.dataset.exmenu){var menuEx=findEx(b.dataset.exmenu);if(menuEx)showExerciseMenu(menuEx);return;}
  if(b.dataset.note){var noteEx=findEx(b.dataset.note);if(noteEx)showExerciseNote(noteEx);return;}

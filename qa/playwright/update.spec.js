@@ -1620,6 +1620,7 @@ test.describe('4 · Regression & Kernfunktion', () => {
     day.wu = [{ name: 'Armkreisen', sec: 60 }, { name: 'Kniebeugen', sec: 60 }];
     day.cd = [{ name: 'Dehnen', sec: 60 }];
     day.ex.push({ ...day.ex[0], id: 'press2', name: 'Zweite Übung' });
+    state.store[state.active].logs['1|' + day.key + '|press'] = { sets: [{ reps: '8', weight: '60' }] };
     await page.setViewportSize({ width: 320, height: 844 });
     await openWithState(page, state, { theme: 'light' });
 
@@ -1658,6 +1659,15 @@ test.describe('4 · Regression & Kernfunktion', () => {
     await expect(collapse).toBeFocused();
     await expect(card.locator('.slbl').first()).toHaveCSS('font-size', '12px');
     await expect(card.locator('.stp').first()).toHaveAccessibleName(/Beinpresse.*Satz 1.*verringern/);
+    const savedRow = card.locator('.srow.full').first();
+    await expect(savedRow).toHaveCSS('animation-name', 'none');
+    const originalRow = await savedRow.elementHandle();
+    const otherCard = page.locator('#card-press2');
+    await otherCard.click();
+    await otherCard.getByRole('button', { name: 'Zweite Übung einklappen' }).click();
+    expect(await originalRow.evaluate(row => row.isConnected)).toBe(true);
+    await expect(savedRow.getByRole('textbox').first()).toHaveValue('8');
+    await expect(savedRow.getByRole('textbox').last()).toHaveValue('60');
     await collapse.press('Enter');
     await expect(card).toBeFocused();
 

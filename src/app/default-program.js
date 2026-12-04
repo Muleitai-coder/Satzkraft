@@ -48,4 +48,4 @@ var DEFAULT_PROGRAM={
  ]
 };
 
-var APP_VERSION="0.41.0";
+var APP_VERSION="0.41.1";

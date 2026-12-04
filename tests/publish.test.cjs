@@ -59,6 +59,16 @@ test('creates a minimal Netlify publish directory without repository internals',
     assert.deepEqual(fs.readFileSync(path.join(output, relative)), fs.readFileSync(path.join(root, relative)), `${relative} muss bytegleich kopiert werden`);
   }
   const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const cachedAssets = JSON.parse(serviceWorker.match(/^var ASSETS = (\[.*\]);$/m)[1]);
+  const manifest = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8'));
+  const html = fs.readFileSync(path.join(output, 'index.html'), 'utf8');
+  const touchIcon = html.match(/<link rel="apple-touch-icon"[^>]+href="([^"]+)"/)[1];
+  for (const ref of [touchIcon, ...manifest.icons.map(icon => icon.src)]) {
+    const url = new URL(ref, 'https://satzkraft.example/');
+    assert.ok(url.searchParams.get('v'), `Versionskennung im Home-Bildschirm-Symbol fehlt: ${ref}`);
+    assert.ok(expected.includes(url.pathname.slice(1)), `Bild fehlt im Paket: ${ref}`);
+    assert.ok(cachedAssets.includes('./' + ref), `Vollständige Icon-URL fehlt im Offline-Cache: ${ref}`);
+  }
   for (const relative of expected.filter(file => !['sw.js'].includes(file))) {
     if (relative === 'index.html') assert.match(serviceWorker, /\.\/index\.html/);
     else assert.ok(serviceWorker.includes(`./${relative}`), `${relative} fehlt im Offline-Cache`);

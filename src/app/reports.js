@@ -144,7 +144,7 @@ function buildReport(programId,returnView,forExport){
  }else b+='<div class="rempty"><strong>Noch kein Übungsverlauf</strong>Trage im Training deine Sätze ein. Danach erscheinen hier deine ersten Vergleichswerte.'+(!back?'<button type="button" class="histbtn" data-app-section="start">Zum Training</button>':'')+'</div>';b+='</section>';
  b+='<section class="report-section report-records" aria-label="Trainingsprotokoll"><button class="rprotocollink" id="repprotocol"><span><span class="rprotocollinktitle">Trainingsprotokoll</span><span class="rprotocollinksub">Alle Wochen, Sätze und Notizen</span></span>'+icon("chevron-right")+'</button></section>';
  b+='<details class="report-method"><summary>So werden deine Werte berechnet</summary><p class="rfootnote"><b>Geschätztes 1RM:</b> Satzkraft verwendet die Epley-Formel als Vergleichswert und begrenzt die Berechnung auf höchstens 30 Wiederholungen. Der Wert ist eine Schätzung, kein Maximaltest. Zeitübungen mit Gewicht zeigen Zeit und Last gemeinsam; für sie wird kein 1RM oder Wiederholungsvolumen berechnet. Körpergewichtsübungen ohne eingetragenes Zusatzgewicht werden nicht als bewegtes Trainingsgewicht berechnet. Deload-Wochen fließen nicht in den Übungstrend ein.</p></details><p class="report-local-note">Nur lokal gespeichert · Alle Werte beziehen sich auf diesen Trainingsblock.</p>';
- b+=(!back&&!forExport?appNavHtml("progress"):"")+"</div>";
+ b+="</div>"+(!back&&!forExport?appNavHtml("progress"):"");
  if(forExport)return b;
  reportListedExercises=data.exercises;
  document.getElementById("report").innerHTML=b;

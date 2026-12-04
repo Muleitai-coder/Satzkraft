@@ -2,6 +2,39 @@ const fs = require('node:fs/promises');
 const { test, expect } = require('@playwright/test');
 const { clone, compactWorkoutState, openWithPersistedState } = require('./helpers/workout-fixtures.cjs');
 
+test('Fußleiste bleibt beim Wechseln und Scrollen auf derselben Höhe', async ({page}) => {
+  await page.setViewportSize({width:390,height:650});
+  const state=compactWorkoutState(2);
+  const program=state.programs[state.active];
+  for(let i=1;i<=5;i++){
+    const id='plan-'+i;
+    state.programs[id]={...clone(program),id,name:'Trainingsplan '+i};
+    state.store[id]=clone(state.store[state.active]);
+  }
+  await openWithPersistedState(page,state);
+  await page.evaluate(()=>{
+    for(const style of document.querySelectorAll('style')) {
+      style.textContent=style.textContent.replaceAll('env(safe-area-inset-bottom)','34px');
+    }
+  });
+  const training=page.locator('#app .appnav');
+  const reference=await training.boundingBox();
+  expect(reference.y+reference.height).toBe(650);
+  await training.getByRole('button',{name:'Pläne'}).click();
+  for(const [id,next] of [['lib','Aktivität'],['report','Training']]){
+    const pane=page.locator('#'+id);
+    const nav=pane.getByRole('navigation',{name:'Hauptnavigation'});
+    if(id==='report')await pane.getByRole('button',{name:'Workouts',exact:true}).click();
+    await expect(nav).toBeVisible();
+    expect(await nav.boundingBox()).toEqual(reference);
+    await pane.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+    expect(await pane.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+    expect(await nav.boundingBox()).toEqual(reference);
+    await nav.getByRole('button',{name:next}).click();
+  }
+  expect(await training.boundingBox()).toEqual(reference);
+});
+
 test('Workout-Aktivität behält die Gesamtbilanz und exportiert genau den gewählten Verlauf', async ({ page }, testInfo) => {
   await page.clock.setFixedTime(new Date('2026-03-19T12:00:00Z'));
   const state = compactWorkoutState(), current = state.active;

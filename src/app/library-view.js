@@ -201,7 +201,7 @@ function renderLib(){
  h+='</div></section>'+planDisclosureHtml('templates','Satzkraft-Vorlagen',PROGRAM_LIBRARY.length)+planDisclosureHtml('archive','Archiv',all.length-ids.length);
  h+='<div class="plans-footer"><button type="button" class="progtextaction" id="exercisesbtn">Übungsbibliothek</button><button type="button" class="progtextaction" id="setuphelp">So geht’s</button></div>';
  var lib=document.getElementById('lib');
- setPlanPageHtml(h+appNavHtml('plans')+'</div>');
+ setPlanPageHtml(h+'</div>'+appNavHtml('plans'));
  lib.querySelectorAll('details[data-plan-section][open]').forEach(fillPlanSection);
 }
 function selectPlanCollection(collection){

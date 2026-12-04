@@ -9,7 +9,13 @@
 .appnav button:hover{background:var(--panel)}
 body:not(.training):not(.correcting) #bar{bottom:calc(var(--appnav-height) + env(safe-area-inset-bottom));padding-bottom:10px}
 body:not(.training):not(.correcting) #app>.wrap{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
-.libbox:has(>.appnav),.reportwrap:has(>.appnav){padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+/* In a scrolling overlay, anchor the footer to that scrollport. The footer
+   owns the bottom safe area; the page content stays above it. */
+@media screen{
+ :is(#lib,#report).open:has(> .appnav){display:flex;flex-direction:column}
+ :is(#lib,#report) > :is(.libbox,.reportwrap):has(+ .appnav){flex:none;padding-bottom:var(--space-6)}
+ :is(#lib,#report) > .appnav{position:sticky;bottom:0;flex:none;margin-top:auto}
+}
 .topright .brand{width:180px;height:auto}
 .hdr>.topright{margin-bottom:16px}
 .nav-page-head .topright{margin-bottom:0;gap:8px}
