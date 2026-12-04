@@ -1,0 +1,377 @@
+{
+  "name": "Satzkraft Berlin Neon",
+  "version": "1.2",
+  "date": "2026-12-02",
+  "scope": "Separater Design-Arbeitsstand codex/berlin-neon-preview",
+  "status": "Verbindliche Designquelle für den separaten Berlin-Neon-Arbeitsstand; Hauptnavigation, Einstellungen und Aktivitätsansicht werden daraus in der echten App umgesetzt. Mockups bleiben Beispiele.",
+  "sources": {
+    "handbook": "docs/design/handbook.html",
+    "runtimeTokens": "src/styles/tokens.css",
+    "assets": "brand/",
+    "mockups": "qa/preview/design-system.html",
+    "generator": "scripts/design-system.mjs"
+  },
+  "synchronization": "scripts/design-system.mjs erzeugt src/styles/tokens.css beim Quellenbuild. --check verwirft veraltete oder manuell abweichende Ausgabe. Kein JSON-Abruf zur Laufzeit.",
+  "brand": {
+    "nameInText": "Satzkraft",
+    "logoAsset": "brand/logo-horizontal.svg",
+    "logoDarkAsset": "brand/logo-horizontal-acid.svg",
+    "symbolAsset": "brand/symbol.svg",
+    "smallSymbolAsset": "brand/symbol-small.svg",
+    "svgViewBox": [
+      0,
+      0,
+      619.068309,
+      100
+    ],
+    "symbolHeightUnits": 100,
+    "wordmarkHeightUnits": 68,
+    "wordmarkTopUnits": 16,
+    "symbolWordmarkGapUnits": 30,
+    "standardWidthPx": 180,
+    "minimumWidthPx": 144,
+    "symbolMinimumHeightPx": 24,
+    "clearSpaceSymbolHeightFactor": 0.25,
+    "standardClearSpacePx": 8,
+    "measurementStatus": "SVG geometry measured; sizes and external clear space are handbook rules."
+  },
+  "colors": {
+    "status": "Lesbare Rollenverweise auf die normativen runtime-Tokenwerte; keine zweite Farbwertkopie.",
+    "identity": {
+      "ink": "{runtime.root.--bg}",
+      "paper": "{runtime.root.--ink}",
+      "acid": "{runtime.root.--accfill}",
+      "violet": "{runtime.root.--brand-violet}"
+    },
+    "dark": {
+      "background": "{runtime.root.--bg}",
+      "surface": "{runtime.root.--panel}",
+      "surfaceSecondary": "{runtime.root.--panel2}",
+      "text": "{runtime.root.--ink}",
+      "textSecondary": "{runtime.root.--ink2}",
+      "textMuted": "{runtime.root.--muted}",
+      "actionFill": "{runtime.root.--accfill}",
+      "onAction": "{runtime.root.--onacc}",
+      "activeText": "{runtime.root.--acc}",
+      "skillText": "{runtime.root.--skill}",
+      "activeMark": "{runtime.root.--accent-mark}"
+    },
+    "light": {
+      "background": "{runtime.light.--bg}",
+      "surface": "{runtime.light.--panel}",
+      "surfaceSecondary": "{runtime.light.--panel2}",
+      "text": "{runtime.light.--ink}",
+      "textSecondary": "{runtime.light.--ink2}",
+      "textMuted": "{runtime.light.--muted}",
+      "actionFill": "{runtime.root.--accfill}",
+      "onAction": "{runtime.light.--onacc}",
+      "activeText": "{runtime.light.--acc}",
+      "skillText": "{runtime.light.--skill}",
+      "activeMark": "{runtime.light.--accent-mark}"
+    }
+  },
+  "typography": {
+    "status": "Alle Rollen werden als feste rem-Tokens erzeugt. Neue und ausdrücklich überarbeitete Flächen verwenden sie; geschützte Trainingsraster bleiben unverändert.",
+    "basePx": 16,
+    "families": {
+      "ui": "Hanken Grotesk",
+      "measurement": "JetBrains Mono"
+    },
+    "roles": {
+      "pageTitle": {
+        "sizePx": 28,
+        "lineHeightPx": 32,
+        "weight": 800,
+        "letterSpacingEm": -0.02,
+        "family": "ui"
+      },
+      "sectionTitle": {
+        "sizePx": 20,
+        "lineHeightPx": 24,
+        "weight": 700,
+        "family": "ui"
+      },
+      "itemTitle": {
+        "sizePx": 17,
+        "lineHeightPx": 24,
+        "weight": 700,
+        "family": "ui"
+      },
+      "body": {
+        "sizePx": 17,
+        "lineHeightPx": 24,
+        "weight": 400,
+        "family": "ui"
+      },
+      "input": {
+        "sizePx": 16,
+        "lineHeightPx": 24,
+        "weight": 500,
+        "family": "ui"
+      },
+      "button": {
+        "sizePx": 17,
+        "lineHeightPx": 24,
+        "weight": 700,
+        "family": "ui"
+      },
+      "secondary": {
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 400,
+        "family": "ui"
+      },
+      "metadata": {
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 500,
+        "family": "ui"
+      },
+      "navigation": {
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 600,
+        "family": "ui"
+      },
+      "measurement": {
+        "sizePx": 32,
+        "lineHeightPx": 40,
+        "weight": 600,
+        "family": "measurement"
+      },
+      "compactMeasurement": {
+        "sizePx": 20,
+        "lineHeightPx": 24,
+        "weight": 600,
+        "family": "measurement"
+      }
+    },
+    "fallbacks": {
+      "ui": "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif",
+      "measurement": "ui-monospace,Menlo,monospace"
+    }
+  },
+  "layout": {
+    "gridPx": 4,
+    "spacePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32
+    ],
+    "pageGutterMinPx": 16,
+    "pageTopPx": 20,
+    "safeAreas": "Add platform safe-area insets; never clip controls.",
+    "touchTargetPx": 44,
+    "nativeTouchTargetPx": 48,
+    "navigationHeightPx": 64,
+    "linePx": 1,
+    "radiusPx": {
+      "control": 12,
+      "card": 16,
+      "dialog": 20
+    },
+    "documentedLegacyException": {
+      "setStepperWidthPx": 32,
+      "setStepperHeightPx": 44,
+      "reason": "Existing single-row weighted-set entry remains unchanged."
+    },
+    "pageMaxWidthPx": 560,
+    "exerciseCards": {
+      "radiusPx": 16,
+      "paddingPx": 16,
+      "gapPx": 12,
+      "headerHeightPx": 44,
+      "indexColumnPx": 24,
+      "headerColumnGapPx": 8,
+      "actionSlotPx": 44,
+      "numberAndCategoryTypography": "secondary, 14/20, Hanken Grotesk, weight 600",
+      "contentAlignment": "Full inner left edge; no indentation under category. Number, category, title and toggle retain coordinates when expanded.",
+      "completedWorkoutRow": "Number, name, completion indicator and toggle share one row; name truncates visually if necessary.",
+      "previewHeaderHeightPx": 32,
+      "previewIndexColumnPx": 20,
+      "previewHeaderColumnGapPx": 4,
+      "previewTitleLineHeightPx": 24
+    },
+    "workoutActions": {
+      "minHeightPx": 52,
+      "paddingPx": 12,
+      "rule": "Start, resume, edit and correction actions share the same bottom dock sizing."
+    },
+    "programCards": {
+      "paddingPx": 16,
+      "radiusPx": 16,
+      "gapPx": 12,
+      "titleRole": "itemTitle",
+      "metaRole": "secondary",
+      "rule": "Own plans, templates and archived plans use the same card. Active plan uses a labelled Acid status and fine border. Violet marks preview and secondary actions."
+    }
+  },
+  "iconography": {
+    "viewBox": [
+      0,
+      0,
+      24,
+      24
+    ],
+    "strokePx": 1.8,
+    "visibleSizePx": [
+      20,
+      24
+    ],
+    "source": "Existing shared SVG icons; no emoji controls."
+  },
+  "interaction": {
+    "focusOutlinePx": 2,
+    "focusOffsetPx": 3,
+    "transitionMs": [
+      150,
+      200
+    ],
+    "reducedMotion": "Respect prefers-reduced-motion",
+    "states": [
+      "default",
+      "hover",
+      "pressed",
+      "focus",
+      "selected",
+      "disabled",
+      "loading",
+      "empty",
+      "error"
+    ]
+  },
+  "navigation": {
+    "status": "Verbindliche Regeln für die jetzt beauftragte Umsetzung in der echten Berlin-Neon-App. Konzeptdateien bleiben als getrennte Beispiele erhalten.",
+    "rootSections": [
+      "Training",
+      "Pläne",
+      "Aktivität"
+    ],
+    "settings": "Use the same top-right gear button on all three root sections. Return to the originating section.",
+    "rootCloseButton": false,
+    "subpageReturn": "Labelled back action on the left, title below; Escape invokes the same guarded action.",
+    "dialogDismiss": "Close action with existing draft protection",
+    "versionLocation": [
+      "Einstellungen",
+      "Über Satzkraft",
+      "Version & Änderungen"
+    ],
+    "versionSource": "Existing app version and existing changelog; never duplicate a hard-coded version.",
+    "activeWorkout": "Settings only; no root tabs or plan/progress links in workout or correction headers.",
+    "progress": "Block overview → searchable exercise list (8 per page) → exercise detail; complete export is independent.",
+    "backupLocation": [
+      "Einstellungen",
+      "Datensicherung"
+    ],
+    "progressExport": "The block report has a 44 px export button in its header. In Activity → Workouts, the download button immediately left of settings and the action below the list both export the filtered workouts as a PDF. Both are disabled for an empty list.",
+    "workoutClock": "Existing clock sticks 8 px below top safe area. A full-width opaque dock background and bottom border appear only while docked; time controls unchanged.",
+    "programCollection": "Vertical sections: Meine Pläne with optional collection filters, followed by independent disclosures for Satzkraft-Vorlagen and Archiv. Preview, edit and activation are available on the cards."
+  },
+  "protectedExistingBehavior": [
+    "Inner active-workout set structure; header alignment explicitly updated 2026-11-05",
+    "Repetition, weight and time input mechanics; text size is at least 16 CSS px",
+    "Workout timer and Pause/Weiter/Ende",
+    "Rest countdown and focus controls",
+    "Progression and data-storage semantics"
+  ],
+  "sourcesExternal": {
+    "contrast": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+    "targetSize": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html",
+    "appleAccessibility": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+    "appleNavigation": "https://developer.apple.com/videos/play/wwdc2022/10001/",
+    "hevyExercises": "https://www.hevyapp.com/features/exercise-performance/",
+    "hevyWorkoutSettings": "https://www.hevyapp.com/features/workout-settings/"
+  },
+  "runtime": {
+    "description": "Vollständig erhaltene bestehende CSS-Tokenwerte. Abstände, Radien, Schriftfamilien und neue Typorollen werden aus ihren jeweiligen Spezifikationsabschnitten erzeugt.",
+    "root": {
+      "--pdf-ink": "#111114",
+      "--pdf-muted": "#55555f",
+      "--pdf-accent": "#111114",
+      "--layer-notice": "1000",
+      "--layer-native-status": "1100",
+      "--layer-native-guard": "1200",
+      "--bodybg": "#111114",
+      "--exercise-details-meta": ".75em",
+      "--exercise-details-space": ".5em",
+      "--bg": "#111114",
+      "--panel": "#1b1b20",
+      "--panel2": "#222228",
+      "--up": "#2b2b32",
+      "--hair": "rgba(255,255,255,.09)",
+      "--hair2": "rgba(255,255,255,.16)",
+      "--ink": "#f4f3ee",
+      "--ink2": "#cfced5",
+      "--muted": "#aaa9b3",
+      "--faint": "#aaa9b3",
+      "--acc": "#c6ff00",
+      "--accfill": "#c6ff00",
+      "--accd": "#92bb00",
+      "--accg": "rgba(198,255,0,.09)",
+      "--accl": "rgba(198,255,0,.34)",
+      "--brand-violet": "#7656ff",
+      "--onacc": "#111114",
+      "--kraft": "#f4b03e",
+      "--kraftg": "rgba(244,176,62,.13)",
+      "--kraftl": "rgba(244,176,62,.38)",
+      "--hyp": "#c6ff00",
+      "--hypg": "rgba(198,255,0,.09)",
+      "--skill": "#b7a6ff",
+      "--skillg": "rgba(118,86,255,.13)",
+      "--skilll": "rgba(118,86,255,.38)",
+      "--core": "#3cc0f2",
+      "--coreg": "rgba(60,192,242,.12)",
+      "--corel": "rgba(60,192,242,.38)",
+      "--orange": "#eb8a4f",
+      "--orangeg": "rgba(235,138,79,.13)",
+      "--orangel": "rgba(235,138,79,.38)",
+      "--danger": "#f87171",
+      "--dangerg": "rgba(244,63,94,.14)",
+      "--dangerl": "rgba(244,63,94,.4)",
+      "--scrim": "rgba(0,0,0,.62)",
+      "--barbg": "#111114",
+      "--accent-mark": "#c6ff00"
+    },
+    "light": {
+      "--bodybg": "#f4f3ee",
+      "--bg": "#f4f3ee",
+      "--panel": "#fffefa",
+      "--panel2": "#eeede7",
+      "--up": "#e4e3dd",
+      "--hair": "rgba(24,22,20,.11)",
+      "--hair2": "rgba(24,22,20,.2)",
+      "--ink": "#111114",
+      "--ink2": "#44444d",
+      "--muted": "#65646f",
+      "--faint": "#65646f",
+      "--acc": "#111114",
+      "--accd": "#617c00",
+      "--accg": "rgba(198,255,0,.18)",
+      "--accl": "rgba(79,99,0,.48)",
+      "--onacc": "#111114",
+      "--kraft": "#8a570e",
+      "--kraftg": "rgba(138,87,14,.12)",
+      "--kraftl": "rgba(138,87,14,.32)",
+      "--hyp": "#4c6500",
+      "--hypg": "rgba(198,255,0,.18)",
+      "--skill": "#6040d0",
+      "--skillg": "rgba(106,79,224,.1)",
+      "--skilll": "rgba(106,79,224,.3)",
+      "--core": "#086b9c",
+      "--coreg": "rgba(8,107,156,.1)",
+      "--corel": "rgba(8,107,156,.3)",
+      "--orange": "#9b431c",
+      "--orangeg": "rgba(155,67,28,.11)",
+      "--orangel": "rgba(155,67,28,.3)",
+      "--danger": "#b3261e",
+      "--dangerg": "rgba(179,38,30,.1)",
+      "--dangerl": "rgba(179,38,30,.3)",
+      "--scrim": "rgba(28,24,18,.42)",
+      "--barbg": "#f4f3ee",
+      "--accent-mark": "#4c6500"
+    }
+  }
+}

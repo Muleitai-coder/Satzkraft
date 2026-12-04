@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { readApplication, root } from './lib/sources.mjs';
 import { buildSource } from './build-source.mjs';
 
+// Source freshness includes generated design tokens; keep one check path.
 await buildSource({ check: true });
 const { sources, manifest } = await readApplication();
 const declared = new Set(sources.keys());
@@ -28,7 +29,7 @@ for (const path of manifest.scripts) {
   }
 }
 const tokens = sources.get('src/styles/tokens.css');
-for (const token of ['--font', '--mono', '--bg', '--panel', '--ink', '--acc', '--danger', '--touch-target', '--radius-card', '--pdf-ink', '--pdf-muted', '--pdf-accent']) {
+for (const token of ['--font', '--mono', '--bg', '--panel', '--ink', '--acc', '--danger', '--touch-target', '--radius-card', '--pdf-ink', '--pdf-muted', '--pdf-accent', '--type-page-title', '--type-body', '--type-measurement', '--brand-logo-width']) {
   assert.ok(tokens.includes(`${token}:`), `Missing design token ${token}`);
 }
 const pkg = JSON.parse(await readFile(join(root, 'package.json')));

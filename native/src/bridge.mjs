@@ -5,6 +5,7 @@ import { Share } from '@capacitor/share';
 import { App } from '@capacitor/app';
 import { Keyboard } from '@capacitor/keyboard';
 import { createNativeStorage, createSingleViewLock } from './storage.mjs';
+import { bindTrainingLinks } from './navigation.mjs';
 
 const panel = document.createElement('div');
 panel.id = 'native-status'; panel.setAttribute('role','status');
@@ -126,12 +127,24 @@ async function start() {
       syncAppearance();
       new MutationObserver(syncAppearance).observe(document.documentElement,{ attributes:true, attributeFilter:['data-theme'] });
       App.addListener('appStateChange',async ({ isActive }) => {
-        if (!isActive) { app.flush(); try { await store.flush(); } catch { /* recovery is visible on return */ } }
+        if (isActive) { if (!failed && !busy) app.resumeTimers(); }
+        else { app.flush(); try { await store.flush(); } catch { /* recovery is visible on return */ } }
       }).catch(storageError);
+      bindTrainingLinks(App, () => {
+        if (!failed && !busy && guard.hidden) return app.openTraining();
+        return false;
+      }, { isReady: () => !app.isStarting() }).catch(() => { /* Opening the app normally remains available. */ });
       Keyboard.setAccessoryBarVisible({ isVisible:true }).catch(() => {});
       Keyboard.addListener('keyboardDidShow',() => {
         const field = document.activeElement;
-        if (field?.matches('input,textarea')) field.scrollIntoView({ block:'center', behavior:'smooth' });
+        if (!field?.matches('input,textarea')) return;
+        const rect = field.getBoundingClientRect();
+        const viewport = window.visualViewport;
+        const top = viewport?.offsetTop ?? 0;
+        const bar = document.getElementById('bar');
+        const barTop = bar && !bar.inert && bar.offsetHeight ? bar.getBoundingClientRect().top : Infinity;
+        const bottom = Math.min(top + (viewport?.height ?? window.innerHeight), barTop);
+        if (rect.top < top || rect.bottom > bottom) field.scrollIntoView({ block:'center', behavior:'auto' });
       }).catch(() => {});
     }
   };

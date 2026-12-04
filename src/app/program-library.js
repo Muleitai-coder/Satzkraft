@@ -1,4 +1,4 @@
-var pendingProgramImport=null,importInputText="",importSourceName="",importIssue=null,externalAiWish="";
+var pendingProgramImport=null,importInputText="",importSourceName="",importIssue=null,externalAiWish="",externalAiMode="transfer";
 var PROGRAM_LIBRARY=[
  {file:"./programme/gym-ganzkoerper-beginner.json",name:"Gym Ganzkörper",goal:"Kraftbasis & Muskelaufbau",level:"Einsteiger",farbe:"sky",days:3,duration:"50–65 min",description:"Geräte und Kurzhanteln mit bewusst einfacher Übungsauswahl."},
  {file:"./programme/gym-ganzkoerper-fortgeschritten.json",name:"Gym Ganzkörper",goal:"Kraft & Muskelaufbau",level:"Fortgeschritten",farbe:"amber",days:3,duration:"65–80 min",description:"Langhantel-basiertes Ganzkörpertraining für erfahrene Trainierende."},
@@ -36,7 +36,7 @@ function sanitizeProgramText(text){
  if(raw&&raw.programs&&raw.store)return{text:JSON.stringify(raw),original:before,corrections:corrections,raw:raw,backup:true};
  var weekdayChanged=false,unitChanged=false;
  if(raw&&Array.isArray(raw.days))raw.days.forEach(function(day){
-  if(day&&day.weekday!=null){var wd=String(day.weekday).trim().toLowerCase(),wdIndex=WD_MAP[wd];if(wdIndex!=null&&day.weekday!==WD_CANON[wdIndex]){day.weekday=WD_CANON[wdIndex];weekdayChanged=true;}}
+  if(day&&typeof day.weekday==="string"){var wd=day.weekday.trim().toLowerCase(),wdIndex=WD_MAP[wd];if(Object.prototype.hasOwnProperty.call(WD_MAP,wd)&&day.weekday!==WD_CANON[wdIndex]){day.weekday=WD_CANON[wdIndex];weekdayChanged=true;}}
   if(day&&Array.isArray(day.exercises))day.exercises.forEach(function(ex){if(ex&&ex.unit==="time"){ex.unit="seconds";unitChanged=true;}if(ex&&ex.exerciseId===undefined&&(ex.timerMode==="target"||ex.timerMode==="max")&&ex.unit!=="seconds"){ex.unit="seconds";unitChanged=true;}});
  });
  if(weekdayChanged)corrections.push("Wochentage eindeutig vereinheitlicht");
@@ -61,7 +61,16 @@ function explainProgramError(message,path){
 }
 function importEditorRepair(raw,message,path){
  var refMatch=String(path||"").match(/^days\[(\d+)\]\.exercises\[(\d+)\]\.exerciseId$/);
- if(raw&&refMatch)return{kind:"exercise-reference",dayIndex:+refMatch[1],exerciseIndex:+refMatch[2]};
+ if(raw&&refMatch){
+ // The parser may stop at a reference error before reaching later days.
+ // Only offer the editor when the entire remaining structure is valid.
+ try{
+  var shape=JSON.parse(JSON.stringify(raw));
+  shape.days.forEach(function(day){day.exercises.forEach(function(ex){delete ex.exerciseId;delete ex.exerciseDefinition;});});
+  if(parseProgram(JSON.stringify(shape)).err)return null;
+ }catch(e){return null;}
+ return{kind:"exercise-reference",dayIndex:+refMatch[1],exerciseIndex:+refMatch[2]};
+ }
  if(!raw||!/timerMode.*unit.*seconds/i.test(String(message||""))||!path)return null;
  var match=String(path).match(/^days\[(\d+)\]\.exercises\[(\d+)\]\.unit$/),dayIndex=match?+match[1]:-1,exerciseIndex=match?+match[2]:-1,ex=raw.days&&raw.days[dayIndex]&&raw.days[dayIndex].exercises&&raw.days[dayIndex].exercises[exerciseIndex];
  return ex&&["target","max"].indexOf(ex.timerMode)>=0&&ex.unit!=="seconds"&&ex.unit!=="time"?{kind:"timer-unit",dayIndex:dayIndex,exerciseIndex:exerciseIndex}:null;
@@ -79,20 +88,63 @@ function findProgramMatches(program){
   if(String(existing&&existing.name||"").trim().toLowerCase()===name)sameNameIds.push(id);});
  return{duplicateId:duplicateId,codeIds:codeIds,sameNameIds:sameNameIds};
 }
+// Bekannte Strukturen gezielt durchlaufen. Freie Kategorie-Schlüssel und die
+// erklärende _anleitung sind keine unbekannten Trainingsfelder.
+function programFieldNames(kind){
+ var fields={
+  program:"_anleitung $schema format version name description art bereich code revision settings categories weeks days",
+  settings:"progressionSystem deloadMultiplier requireAllSetsForIncrease allowAutoDecrease postDeloadReturnMultiplier",
+  category:"label color rest reps",week:"n phase label rir note sets",
+  day:"key weekday title warmup cooldown exercises",timed:"name seconds",
+  exercise:"name category sets reps en cue video garmin proxy target progressionMode perSide weighted increment startWeight bodyweight unit timerMode fromWeek untilWeek prevId exerciseId weightConvention exerciseDefinition",
+  definition:"id name type perSide weightConvention equipment technique archived"
+ };
+ return (fields[kind]||"").split(" ");
+}
+function inspectProgramFields(raw){
+ var program=cloneJSON(raw),unsupportedFields=[];
+ function fieldPath(base,key){return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key)?(base?base+".":"")+key:base+"["+JSON.stringify(key)+"]";}
+ function inspect(value,kind,path){
+  if(!plainObject(value))return;
+  var allowed=programFieldNames(kind);
+  Object.keys(value).forEach(function(key){
+   if(allowed.indexOf(key)>=0)return;
+   unsupportedFields.push({path:fieldPath(path,key),field:key});delete value[key];
+  });
+ }
+ inspect(program,"program","");
+ if(!plainObject(program))return{program:program,unsupportedFields:unsupportedFields};
+ inspect(program.settings,"settings","settings");
+ if(plainObject(program.categories))Object.keys(program.categories).forEach(function(key){inspect(program.categories[key],"category",fieldPath("categories",key));});
+ if(Array.isArray(program.weeks))program.weeks.forEach(function(week,index){inspect(week,"week","weeks["+index+"]");});
+ if(Array.isArray(program.days))program.days.forEach(function(day,index){
+  var path="days["+index+"]";inspect(day,"day",path);if(!plainObject(day))return;
+  ["warmup","cooldown"].forEach(function(kind){if(Array.isArray(day[kind]))day[kind].forEach(function(item,i){inspect(item,"timed",path+"."+kind+"["+i+"]");});});
+  if(Array.isArray(day.exercises))day.exercises.forEach(function(exercise,i){var exPath=path+".exercises["+i+"]";inspect(exercise,"exercise",exPath);if(plainObject(exercise))inspect(exercise.exerciseDefinition,"definition",exPath+".exerciseDefinition");});
+ });
+ return{program:program,unsupportedFields:unsupportedFields};
+}
 function prepareProgramImport(text,origin,sourceName){
- if(typeof text!=="string"||!text.length||text.length>5000000)return{error:explainProgramError("Die Datei ist leer oder größer als 5 MB."),sourceText:String(text||""),origin:origin||"json",sourceName:sourceName||""};
+ var sizeError=programInputSizeError(text);
+ if(sizeError)return{error:explainProgramError(sizeError),sourceText:typeof text==="string"?text:"",origin:origin||"json",sourceName:sourceName||""};
+ try{
  var cleaned=sanitizeProgramText(text);if(cleaned.error)return{error:explainProgramError(cleaned.error),sourceText:text,cleanedText:cleaned.text,corrections:cleaned.corrections,origin:origin||"json",sourceName:sourceName||""};
  if(cleaned.backup)return{backup:cleaned.raw,sourceText:text,cleanedText:cleaned.text,corrections:cleaned.corrections,origin:origin||"json",sourceName:sourceName||""};
- var checked=parseProgram(cleaned.text);if(checked.err)return{error:explainProgramError(checked.err,checked.path),repair:importEditorRepair(cleaned.raw,checked.err,checked.path),sourceText:text,cleanedText:cleaned.text,corrections:cleaned.corrections,origin:origin||"json",sourceName:sourceName||""};
+ var inspected=inspectProgramFields(cleaned.raw),unsupportedFields=inspected.unsupportedFields;
+ var warnings=unsupportedFields.map(function(item){return "Nicht unterstützt: "+item.path+". Diese Angabe wird nicht übernommen und nicht im Training ausgeführt. Prüfe die Vorschau oder korrigiere den Plan.";});
+ var checked=parseProgram(JSON.stringify(inspected.program));if(checked.err)return{error:explainProgramError(checked.err,checked.path),repair:importEditorRepair(cleaned.raw,checked.err,checked.path),sourceText:text,cleanedText:cleaned.text,corrections:cleaned.corrections,warnings:warnings,unsupportedFields:unsupportedFields,origin:origin||"json",sourceName:sourceName||""};
  if(cleaned.raw&&Array.isArray(cleaned.raw.days))cleaned.raw.days.forEach(function(day){(day.exercises||[]).forEach(function(ex){var ref=exerciseReferenceDefinition(ex.exerciseId)||(ex.exerciseDefinition?{name:ex.exerciseDefinition.name}:null);if(ref&&ex.name!==ref.name)cleaned.corrections.push("Übungsname „"+ex.name+"“ weicht von der Zuordnung „"+ref.name+"“ ab; deine Angaben bleiben erhalten.");});});
  var personal=preparePersonalProgram(checked.prog);if(personal.error)return{error:explainProgramError(personal.error),sourceText:text,cleanedText:cleaned.text,corrections:cleaned.corrections,origin:origin||"json",sourceName:sourceName||""};checked.prog=personal.program;
  if(Object.keys(personal.definitions).length)cleaned.corrections.push("Die eingebetteten persönlichen Übungen werden erst beim Speichern in deine Bibliothek übernommen.");
  if(personal.remapped)cleaned.corrections.push("Bereits belegte persönliche Kennungen erhalten in dieser Importkopie neue Kennungen. Vorhandene Übungen und Satzwerte bleiben erhalten.");
- var external=exportTranslate(checked.prog);delete external._anleitung;var matches=findProgramMatches(checked.prog),warnings=[];
+ var external=exportTranslate(checked.prog);delete external._anleitung;var matches=findProgramMatches(checked.prog);
  if(matches.duplicateId)warnings.push("Dieses Programm ist bereits vollständig vorhanden.");
  else if(matches.codeIds.length)warnings.push("Dieses Programm gehört zu einem vorhandenen Programm (gleiche Kennung).");
  else if(matches.sameNameIds.length)warnings.push("Ein anderes Programm mit demselben Namen ist bereits vorhanden.");
- return{program:checked.prog,external:external,sourceText:text,cleanedText:cleaned.text,corrections:cleaned.corrections,warnings:warnings,duplicateId:matches.duplicateId,codeIds:matches.codeIds,sameNameIds:matches.sameNameIds,origin:origin||"json",sourceName:sourceName||""};
+ return{program:checked.prog,external:external,sourceText:text,cleanedText:cleaned.text,corrections:cleaned.corrections,warnings:warnings,unsupportedFields:unsupportedFields,duplicateId:matches.duplicateId,codeIds:matches.codeIds,sameNameIds:matches.sameNameIds,origin:origin||"json",sourceName:sourceName||""};
+ }catch(e){
+  return{error:{area:"Programmstruktur",message:"Der Plan enthält einen ungültigen oder zu tief verschachtelten Wert.",remedy:"Lass deine KI den Plan anhand der Satzkraft-Vorlage korrigieren. Deine ursprüngliche Antwort bleibt erhalten.",technical:"Die Programmstruktur konnte nicht vollständig geprüft werden."},sourceText:text,origin:origin||"json",sourceName:sourceName||""};
+ }
 }
 function beginProgramImport(text,origin,sourceName){
  importInputText=String(text||"");importSourceName=sourceName||"";var prepared=prepareProgramImport(importInputText,origin,sourceName);
@@ -103,10 +155,11 @@ function beginProgramImport(text,origin,sourceName){
 function repairImportInEditor(){
  var issue=importIssue,repair=issue&&issue.repair;if(!repair||["timer-unit","exercise-reference"].indexOf(repair.kind)<0)return;
  var raw;try{raw=JSON.parse(issue.cleanedText||issue.sourceText);}catch(e){returnFromImportFlow();return;}
+ if(repair.kind==="exercise-reference"&&!importEditorRepair(raw,"",'days['+repair.dayIndex+'].exercises['+repair.exerciseIndex+'].exerciseId')){renderImportError();return;}
  var ex=raw.days&&raw.days[repair.dayIndex]&&raw.days[repair.dayIndex].exercises&&raw.days[repair.dayIndex].exercises[repair.exerciseIndex];if(!ex)return;
  if(repair.kind==="exercise-reference"){openProgramDraft(raw,"import",issue.origin);editorDayIndex=repair.dayIndex;editorExerciseIndex=repair.exerciseIndex;renderProgramEditor("days",repair.dayIndex,repair.exerciseIndex);return;}
  ex.unit="seconds";var prepared=prepareProgramImport(JSON.stringify(raw),issue.origin,issue.sourceName);if(prepared.error){importIssue=prepared;renderImportError();return;}
- prepared.corrections=(prepared.corrections||[]).concat(["Timer-Übung auf die Zeiteinheit Sekunden gestellt"]);pendingProgramImport=prepared;importIssue=null;openProgramDraft(prepared.external,"preview",prepared.origin);editorDayIndex=repair.dayIndex;editorExerciseIndex=repair.exerciseIndex;renderProgramEditor("days",repair.dayIndex,repair.exerciseIndex);
+ openProgramDraft(prepared.external,"import",prepared.origin);editorDayIndex=repair.dayIndex;editorExerciseIndex=repair.exerciseIndex;renderProgramEditor("days",repair.dayIndex,repair.exerciseIndex);
 }
 function storeImportedProgram(activate,allowDuplicate){if(typeof localWriteBlocked==="function"&&localWriteBlocked())return false;
  if(programWriteLocked()){showProgramWriteLocked();return null;}
@@ -115,14 +168,14 @@ function storeImportedProgram(activate,allowDuplicate){if(typeof localWriteBlock
  // Kennung aus dem JSON übernehmen, wenn gültig und noch frei; sonst frisch vergeben (erster Import ohne Kennung).
  var importedCode=(typeof p.code==="string"&&/^[A-Za-z0-9_-]{4,24}$/.test(p.code))?p.code:null,codeFree=importedCode&&!Object.keys(S.programs).some(function(pid){return S.programs[pid].code===importedCode;});
  if(codeFree){p.code=importedCode;p.rev=(typeof p.rev==="number"&&isFinite(p.rev)&&p.rev>=1)?Math.floor(p.rev):1;}else{p.code=genProgramCode();p.rev=1;}
- p.createdAt=savedAt;p.updatedAt=savedAt;if(fromLibrary)p.origin="satzkraft";S.programs[p.id]=p;collectPersonalProgramDefinitions(p);S.store[p.id]=newStore(p);
- if(activate&&!setActive(p.id))return null;
- if(flushSave()===false)return null;
+ p.createdAt=savedAt;p.updatedAt=savedAt;if(fromLibrary)p.origin="satzkraft";
+ if(!storeNewProgram(p,activate))return null;
+ if(typeof clearSavedPlanSetupDraft==="function")clearSavedPlanSetupDraft();
  pendingProgramImport=null;importIssue=null;
  if(activate)closeLib(true);else renderLib();
  return p.id;
 }
-function useExistingDuplicate(){if(programWriteLocked()){showProgramWriteLocked();return;}var id=pendingProgramImport&&pendingProgramImport.duplicateId;if(!id||!S.programs[id])return;if(id===S.active){pendingProgramImport=null;openProgramEditor(id);return;}pendingProgramImport=null;if(setActive(id))closeLib(true);}
+function useExistingDuplicate(){if(programWriteLocked()){showProgramWriteLocked();return;}var id=pendingProgramImport&&pendingProgramImport.duplicateId;if(!id||!S.programs[id])return;if(id===S.active){openProgramEditor(id,"preview");return;}if(setActive(id)){pendingProgramImport=null;if(typeof clearSavedPlanSetupDraft==='function')clearSavedPlanSetupDraft();closeLib(true);}}
 // Trainings-Update per Import: Ein gleichnamiges, geändertes Programm (z. B. von einer KI
 // angepasst) kann das vorhandene direkt ersetzen – über die geprüfte Editor-Ersetzen-Mechanik,
 // damit Fortschritt, Gewichte und Protokoll erhalten bleiben.
@@ -159,24 +212,39 @@ function importUpdateExisting(){
  var prepared=pendingProgramImport;if(!prepared||!prepared.program)return;
  var targetId=importUpdateTargetId(prepared),target=targetId&&S.programs[targetId];if(!target)return;
  var draft=importBuildUpdateDraft(prepared.external,target,S.store[targetId]);
- pendingProgramImport=null;importIssue=null;
- editorSourceId=targetId;editorUnsavedDraft=false;editorReturnView="library";
+ importIssue=null;
+ editorSourceId=targetId;editorUnsavedDraft=false;editorReturnView="import";
  editorDraft=draft;editorInitialJSON=JSON.stringify(draft);
 
  editorView="training";editorDayIndex=0;editorWeekIndex=0;editorExerciseIndex=null;editorUndoStack=[];editorUndoField=null;editorDragState=null;editorOpenSections={};editorPendingReplacementRefs={};editorRenameChoices={};
- // Bei einem Validierungsfehler den Editor öffnen, damit „Weiter bearbeiten" wirklich dort landet; sonst still ersetzen.
- var checked=parseProgram(JSON.stringify(draft));
- if(checked.err)renderProgramEditor();else renderLib();
+ // Auch beim Abbrechen der Ersetzen-Rückfrage bleibt der Editor erreichbar.
+ renderProgramEditor();
  editorStoreProgram(true,"back",false);
 }
 function importProgram(text){beginProgramImport(text,"json","");}
 function deleteProgram(id){
+ if(localWriteBlocked())return false;
  if(programWriteLocked()){showProgramWriteLocked();return false;}
- if(id==="default")return false;
- if(S.active===id){var replacement=Object.keys(S.programs).filter(function(other){return other!==id&&S.programs[other].archived!==true;})[0];if(!replacement||!setActive(replacement))return false;}
+ if(id==="default"||!S.programs[id])return false;
+ var previousActive=S.active,program=S.programs[id],assignment=S.planCollections&&S.planCollections.assignments[id];
+ if(previousActive===id){
+  var replacement=Object.keys(S.programs).find(function(other){return other!==id&&!S.programs[other].archived;});
+  if(!replacement||!setActive(replacement))return false;
+ }
+ var store=S.store[id],children=Object.values(S.programs).filter(function(p){return p.parent===id;});
+ var previousRoots=children.map(function(child){return child.activityRootId;});
+ children.forEach(function(child){child.activityRootId=activityPlanId(S.programs,id);});
  delete S.programs[id];delete S.store[id];
+ if(S.planCollections)delete S.planCollections.assignments[id];
  removeParentReferences(S.programs,id);
- save();renderLib();return true;
+ if(flushSave()===false){
+  S.programs[id]=program;if(store!==undefined)S.store[id]=store;
+  if(assignment!==undefined)S.planCollections.assignments[id]=assignment;
+  children.forEach(function(child,i){child.parent=id;if(previousRoots[i]===undefined)delete child.activityRootId;else child.activityRootId=previousRoots[i];});
+  if(previousActive!==S.active){S.active=previousActive;alias(S);refreshPostWorkoutReplacements();renderView();renderBar();}
+  return false;
+ }
+ renderLib();return true;
 }
 function copyTextFallback(t){var ta;try{ta=document.createElement("textarea");ta.value=t;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();return document.execCommand("copy");}catch(e){return false;}finally{if(ta&&ta.parentNode)ta.remove();}}
 function copyText(t){try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(function(){return true;}).catch(function(){return copyTextFallback(t);});}catch(e){}return Promise.resolve(copyTextFallback(t));}
@@ -194,8 +262,38 @@ function exportCurrentJSON(){
  });
  return JSON.stringify(out,null,2);
 }
-function externalAiPrompt(wish){return "Du bist ein erfahrener Krafttrainings-Coach. Erstelle mir ein Trainingsprogramm\nim Format der folgenden Satzkraft-Vorlage (JSON). Halte dich exakt an Struktur,\nFeldnamen und erlaubte Werte aus \"_anleitung\" – erfinde keine neuen Felder.\nBeachte die Trainings-Richtlinien in der Vorlage. Antworte NUR mit dem\nvollständigen fertigen JSON, vom ersten { bis zum letzten }, ohne Erklärung oder\nMarkdown-Codeblock. Alle Pflichtfelder und alle verwendeten Kategorien müssen\nenthalten sein.\n\nMEIN TRAININGSWUNSCH:\n"+String(wish||"").trim()+"\n\nVOLLSTÄNDIGE SATZKRAFT-VORLAGE:\n"+JSON.stringify(BLANK_TEMPLATE,null,2);}
+function externalAiFormatGuide(){
+ return [
+  "FORMATREGELN (keine Trainingsempfehlungen):",
+  "Nutze trainings-block, version:2. Freie Übungsnamen sind erlaubt, keine Bibliotheks-ID erforderlich. Erfinde keine Felder oder Kennungen.",
+  "Grenzen: "+LIMITS.maxDays+" Trainingstage, "+LIMITS.maxWeeks+" Wochen, "+LIMITS.maxExPerDay+" Übungen pro Tag, "+LIMITS.maxSets+" Sätze je Vorgabe; Programmname max. "+LIMITS.maxNameLen+" Zeichen, Übungsname max. 80.",
+  "categories: freie Schlüssel (Buchstaben/Zahlen/_/-, 1–32 Zeichen); je Gruppe label (max.30), color (amber/emerald/violet/sky/orange/rose/slate), rest (15–600 ganze Sekunden). Optional reps:{aufbau:[min,max],intensiv:[min,max],deload:[min,max]} mit Werten 1–100.",
+  "weeks: n fortlaufend ab 1; phase aufbau/intensiv/deload; label (max.30); sets enthält jede verwendete Kategorie mit ihrer Satzzahl. Optional rir (max.12 Zeichen) und note (max.200). Phasen sind Formatwerte, kein Auftrag, den Plan umzuplanen.",
+  "days: eindeutiger key (Buchstaben/Zahlen/_/-, 1–12 Zeichen), weekday Montag–Sonntag, exercises. Optional title (max.60), warmup/cooldown: jeweils max.8 Einträge {name,seconds}, freie Namen bis 80 Zeichen, ganze Sekunden 15–180.",
+  "exercises: name und category; eigene sets und reps:[min,max] überschreiben die Gruppe in ALLEN Wochen. reps sind ganze Werte 1–9999, bei Sekunden 1–5999. Gewichtsübungen: weighted:true, increment (0.1–100), startWeight (0–2000). Zusatzgewicht: zusätzlich bodyweight:true. Booleans ohne Anführungszeichen.",
+  "Zeit: unit:\"seconds\", timerMode:\"target\" für feste Zielzeit oder \"max\" für manuelles Stoppen; reps enthält Sekunden. Optional perSide:true, progressionMode:weight/added_weight/reps/seconds/progression/none. Keine automatische Steigerung gewünscht: progressionMode:\"none\".",
+  "Optionale Übungstexte: cue, target, en, video, proxy, garmin (je max.200). Freitext wird nicht automatisch als Timer, Tempo, Supersatz, Distanz oder eigener Ablauf ausgeführt. Unterschiedliche Vorgaben je Satz werden nicht unterstützt. Unklare oder nicht ausführbare Vorgaben zuerst rückfragen, nicht still entfernen.",
+  "Vorhandene code/revision, exerciseId/exerciseDefinition/weightConvention sowie fromWeek/untilWeek/prevId unverändert erhalten; nicht neu erfinden. Nutze bei neuen Plänen keine dieser Kennungen. _anleitung ist nicht erforderlich.",
+  "Das folgende Beispiel zeigt nur die Struktur. Seine Übungen, Werte und Tage nicht als Nutzervorgaben übernehmen:",
+  JSON.stringify(MINIMAL_PROGRAM_TEMPLATE,null,2)
+ ].join("\n");
+}
+function externalAiPrompt(wish,mode){
+ var create=mode==="create",instruction=create?
+  "Erstelle aus meinem Trainingswunsch einen Plan für Satzkraft. Beachte meine Angaben; ersetze sie nicht durch allgemeine Standardvorgaben.":
+  "Übertrage meinen vorhandenen Trainingsplan in das Satzkraft-JSON. Erhalte Übungen, Reihenfolge, Tage, Sätze, Ziele, Pausen und Gewichte. Optimiere oder periodisiere ihn nicht ungefragt.";
+ return instruction+"\nFehlen notwendige Angaben oder kann Satzkraft eine Vorgabe nicht ausführen, stelle zuerst eine kurze konkrete Rückfrage. Erfinde keine fehlenden Gewichte. Wenn alles geklärt ist, antworte nur mit dem vollständigen JSON.\n\n"+(create?"MEIN TRAININGSWUNSCH":"MEIN VORHANDENER PLAN")+":\n"+String(wish||"").trim()+"\n\n"+externalAiFormatGuide();
+}
+function externalAiRepairPrompt(issue){
+ issue=issue||{};var error=issue.error||{},messages=[];
+ if(error.message)messages.push((error.area?error.area+": ":"")+error.message);
+ if(error.technical)messages.push(error.technical);
+ if(error.remedy)messages.push(error.remedy);
+ (issue.unsupportedFields||[]).forEach(function(item){messages.push("Nicht unterstütztes Feld: "+item.path);});
+ if(!messages.length)messages.push("Prüfe den Plan gegen die Formatregeln und die Vorschau in Satzkraft.");
+ return "Korrigiere meinen Satzkraft-Import ausschließlich an den gemeldeten Stellen. Bewahre alle übrigen Übungen, Reihenfolgen und Trainingsvorgaben. Entferne nicht unterstützte Trainingsvorgaben nicht still: Frage zuerst nach, wenn sie nicht gleichwertig ausführbar sind. Erfinde keine Werte oder Kennungen. Antworte nach Klärung nur mit dem vollständigen korrigierten JSON.\n\nMELDUNGEN AUS SATZKRAFT:\n"+messages.join("\n")+"\n\nURSPRÜNGLICHE ANTWORT:\n"+String(issue.sourceText||issue.cleanedText||"")+"\n\n"+externalAiFormatGuide();
+}
 function confirmReset(){
  if(programWriteLocked()){showProgramWriteLocked();return;}
- showModal("Fortschritt zurücksetzen?","Eingetragene Sätze & Verlauf des aktiven Programms („"+esc(PROG().name)+"“) werden gelöscht. Das Programm selbst bleibt.",[{label:"Zurücksetzen",cls:"danger",action:function(){var st=newStore(PROG());S.store[S.active]=st;S.tg=st.tg;S.barw=st.barw;S.notes=st.notes;S.logs=st.logs;S.history=st.history;S.workout=st.workout;S.pendingReplacements=st.pendingReplacements;S.removedEx=st.removedEx;S.week=1;S.day=dayKeys()[0];S.blockCelebrated=false;refreshPostWorkoutReplacements();save();closeLib();renderView();renderBar();}},{label:"Abbrechen",action:null}]);
+ showModal("Fortschritt zurücksetzen?","Eingetragene Sätze & Verlauf des aktiven Programms („"+esc(PROG().name)+"“) werden gelöscht. Das Programm selbst bleibt.",[{label:"Zurücksetzen",cls:"danger",action:function(){var st=newStore(PROG());S.store[S.active]=st;S.tg=st.tg;S.barw=st.barw;S.notes=st.notes;S.logs=st.logs;S.timeDrafts=st.timeDrafts||{};S.history=st.history;S.workout=st.workout;S.pendingReplacements=st.pendingReplacements;S.removedEx=st.removedEx;S.week=1;S.day=dayKeys()[0];S.blockCelebrated=false;refreshPostWorkoutReplacements();save();closeLib();renderView();renderBar();}},{label:"Abbrechen",action:null}]);
 }

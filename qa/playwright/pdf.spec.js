@@ -4,17 +4,27 @@ const path=require('node:path');
 const productionCsp=fs.readFileSync(path.resolve(__dirname,'../../netlify.toml'),'utf8').match(/Content-Security-Policy = "([^"]+)"/)[1];
 const sample=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../TESTBACKUP-AUSWERTUNG.json'),'utf8'));
 
+const archive=sample.active;
+sample.programs[archive].archived=true;
+sample.active='aktueller-testplan';
+sample.programs[sample.active]={...structuredClone(sample.programs[archive]),id:sample.active,name:'Aktueller Testplan',archived:false};
+sample.store[sample.active]={...structuredClone(sample.store[archive]),logs:{},history:[]};
+
 test.beforeEach(async({page})=>{
  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,headers:{...response.headers(),'content-security-policy':productionCsp}});});
  await page.addInitScript(state=>{
   localStorage.setItem('cali-plan-v3',JSON.stringify(state));
-  localStorage.setItem('satzkraft-design-update-v1','1');
+  localStorage.setItem('satzkraft-berlin-neon-uebernahme-v1','1');
   localStorage.setItem('satzkraft-backup-meta-v1',JSON.stringify({snoozeUntil:Date.now()+86400000}));
   Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true});
  },sample);
  await page.goto('/index.html');
  await expect.poll(()=>page.evaluate(()=>localWriterState)).toBe('owner');
- await page.locator('#pdf').click();
+ await page.locator('#app [data-app-section="plans"]').click();
+ const section=page.locator('#lib details[data-plan-section="archive"]');
+ if(!await section.evaluate(el=>el.open))await section.locator('summary').click();
+ await section.locator('[data-report-program="'+archive+'"]').click();
+ await expect(page.locator('#report .report-scope h2')).toHaveText(sample.programs[archive].name);
 });
 
 test('PDF-01: real summary and multi-page protocol download without window.print',async({page},testInfo)=>{

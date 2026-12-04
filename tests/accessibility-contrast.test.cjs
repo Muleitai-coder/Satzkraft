@@ -54,8 +54,10 @@ test('accent and category text keeps AA contrast in both themes', () => {
   const dark = tokensFor(':root');
   const light = { ...dark, ...tokensFor('html[data-theme="light"]') };
 
-  assertContrast(dark, '--onacc', '--acc');
-  assertContrast(light, '--onacc', '--acc');
+  assertContrast(dark, '--onacc', '--accfill');
+  assertContrast(dark, '--acc', '--panel');
+  assertContrast(light, '--onacc', '--accfill');
+  assertContrast(light, '--acc', '--panel');
   for (const token of ['--kraft', '--hyp', '--skill', '--core', '--orange', '--danger']) {
     assertContrast(dark, token, '--panel2');
     assertContrast(light, token, '--panel');

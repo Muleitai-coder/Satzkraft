@@ -1,0 +1,196 @@
+/* Handbook 1.2: a single screen width and hierarchy, independent of content. */
+html,body{max-width:100%;overscroll-behavior-x:none}
+body{overflow-x:clip}
+.wrap,.libbox,.owrap,.reportwrap,.editorbox,.subviewbox,.settings-page{width:100%;max-width:var(--page-max-width);min-width:0}
+.page-head{position:sticky;top:0;z-index:20;margin:calc(-1 * var(--page-top)) calc(-1 * var(--page-right)) var(--space-6) calc(-1 * var(--page-left));padding:var(--page-top) var(--page-right) var(--space-4) var(--page-left);border-bottom:1px solid var(--hair);background:var(--bg)}
+.page-head-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:var(--touch-target)}
+.page-head h1{flex:1;min-width:0;margin:0;white-space:normal;overflow:visible;overflow-wrap:anywhere;font:var(--type-page-title);letter-spacing:var(--type-page-title-tracking)}
+.page-head-child h1{margin-top:var(--space-3)}
+.page-head-actions{display:flex;flex:none;align-items:center;gap:var(--space-1)}
+.page-back{display:inline-flex;align-items:center;gap:var(--space-1);min-width:var(--touch-target);min-height:var(--touch-target);padding:0 var(--space-2) 0 0;border:0;background:none;color:var(--ink);font:var(--type-secondary);cursor:pointer}
+.page-back .ico{width:20px;height:20px}
+.settings-page{padding-top:var(--page-top)}
+.page-head .edundo,.page-head .edtophelp{min-height:var(--touch-target);font:var(--type-secondary)}
+.page-head .edundo{width:44px;padding:0;justify-content:center}
+.page-head .edundo span{display:none}
+.page-head .edtophelp:after{content:none}
+.report-search{display:grid;gap:var(--space-2);margin:var(--space-6) 0 var(--space-4);font:var(--type-secondary)}
+.report-search input{width:100%;min-width:0;min-height:48px;border:1px solid var(--hair2);border-radius:var(--radius-control);padding:var(--space-3);background:var(--panel);color:var(--ink);font:var(--type-input)}
+.report-result-count{margin:var(--space-3) 0;color:var(--muted);font:var(--type-secondary)}
+.report-exercise-results{margin:0;padding:0;list-style:none}
+.report-exercise-link{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);width:100%;text-align:left;padding:var(--space-4) 0;min-height:var(--touch-target);border:0;border-bottom:1px solid var(--hair);background:none;color:var(--ink);cursor:pointer}
+.report-exercise-link strong{display:block;overflow-wrap:anywhere;font:var(--type-item-title)}
+.report-exercise-link span>span{display:block;margin-top:var(--space-1);color:var(--muted);font:var(--type-secondary)}
+.report-exercise-link>.ico{flex:none;width:20px;height:20px}
+.report-pagination{display:flex;justify-content:space-between;gap:var(--space-3);margin-top:var(--space-6)}
+.report-pagination .histbtn{font:var(--type-secondary)}
+.report-exercise-detail .rexcard{border:0;background:none;border-radius:0;padding:var(--space-4) 0}
+.report-exercise-detail .rexname{display:none}
+.report-exercise-detail .rexcat,.report-exercise-detail .rexbest,.report-exercise-detail .rexprevious,.report-exercise-detail .rexdelta,.report-exercise-detail .rexrecorded{font:var(--type-secondary);letter-spacing:normal;text-transform:none}
+.report-exercise-detail .rexbottom,.report-exercise-detail .rexfromto{flex-wrap:wrap}
+.report-values{width:100%;border-collapse:collapse;table-layout:fixed;font:var(--type-secondary)}
+.report-values th,.report-values td{text-align:left;vertical-align:top;padding:var(--space-3) var(--space-2);border-bottom:1px solid var(--hair);overflow-wrap:anywhere}
+.report-values th{font-weight:700;color:var(--ink2)}
+/* Both exercise states share card insets, header tracks and the toggle slot. */
+.ex,.exrowd{padding:var(--space-4);border:1px solid var(--hair);border-radius:var(--radius-card);background:var(--panel);margin:0 0 var(--space-3)}
+.exercise-index{display:flex;align-items:center;min-height:44px;width:24px;flex:none;font:600 var(--type-secondary-size)/var(--type-secondary-line) var(--font);font-variant-numeric:tabular-nums;color:var(--muted)}
+.exrowd,.cardtop{display:grid;grid-template-columns:24px minmax(0,1fr) 88px;column-gap:var(--space-2);row-gap:0;align-items:start}
+.exrowd:hover{transform:none}
+.exrowd .rowmain,.cardheading{display:contents}
+.exrowd>.exercise-index,.cardtop>.exercise-index{grid-column:1;grid-row:1}
+.exrowd .rowcat,.cardtop .cardcat{grid-column:2;grid-row:1;display:flex;align-items:center;min-height:44px;margin:0;font:600 var(--type-secondary-size)/var(--type-secondary-line) var(--font);letter-spacing:normal;text-transform:none}
+.exrowd .rowname{grid-column:1/-1;grid-row:2;margin:0;padding:var(--space-1) 0;min-height:44px;display:flex;align-items:center;font:var(--type-item-title);white-space:normal;overflow-wrap:anywhere}
+.exrowd .rowpresc{grid-column:1/-1;grid-row:3;margin:0;font:var(--type-secondary);white-space:normal}
+.row-toggle{grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;justify-content:center;position:relative;width:44px;height:44px;color:var(--muted)}
+.row-toggle>.ico,.cardcollapse .ico,.cardexpand .ico{width:18px;height:18px}
+.row-toggle>.ico{transform:rotate(-90deg)}
+.row-toggle .row-done{position:absolute;right:44px;top:0;display:grid;place-items:center;width:44px;height:44px;color:var(--acc)}
+.cardtop .cardtools{grid-column:3;grid-row:1;width:88px;justify-content:flex-end;margin:0}
+.cardtop .cardtools>*{width:44px;height:44px;min-width:44px;margin:0;padding:0}
+.cardtop .exhead{grid-column:1/-1;grid-row:2;min-width:0}
+.cardtop .exnamelink{margin:0;padding:var(--space-1) 0;min-height:44px;font:var(--type-item-title)}
+.excompact{display:grid;grid-template-columns:24px minmax(0,1fr) 44px 44px;column-gap:var(--space-2);align-items:start}
+.excompact>.exercise-index{grid-column:1;grid-row:1}
+.excompactname{grid-column:2;grid-row:1;align-self:center;min-width:0;font:var(--type-item-title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.excompactcheck{grid-column:3;grid-row:1;display:grid;place-items:center;width:44px;height:44px}
+.excompact .cardexpand{grid-column:4;grid-row:1;width:44px;height:44px;margin:0;padding:0}
+.links{flex-wrap:wrap;overflow:visible;white-space:normal;gap:var(--space-1) var(--space-3)}
+.links a,.links .notebtn,.exen,.exsub,.exswap,.otherlast,.editnote{font:var(--type-secondary)}
+.ex .presc,.ex .last,.ex .last .l,.ex .last .v,.ex .histhint{font-size:var(--type-secondary-size);line-height:var(--type-secondary-line)}
+.setgridhead{font-size:var(--type-metadata-size);letter-spacing:normal;text-transform:none}
+.setmetricgrid .inp,.settimevalue .inp{font-family:var(--font);font-size:var(--type-input-size);font-variant-numeric:tabular-nums}
+.workout-navigation .view-status{font:var(--type-secondary)}
+.setmetricgrid .inp{padding-left:0;padding-right:0}
+/* Table data becomes labelled rows on screen; A4 retains true table columns. */
+@media screen and (max-width:600px){
+ .protocol-page .rtbl,.protocol-page .rtbl tbody{display:block;width:100%;max-width:none;overflow:visible}
+ .protocol-page .rtbl thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .protocol-page .rtbl tr{display:grid;grid-template-columns:1fr;gap:var(--space-2);padding:var(--space-4) 0;border-bottom:1px solid var(--hair)}
+ .protocol-page .rtbl td{display:block;min-width:0;max-width:100%;padding:0;border:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+ .protocol-page .rtbl td.exn{font:var(--type-item-title)}
+ .protocol-page .rtbl td[data-label]:before{content:attr(data-label) ": ";font-weight:700}
+ .protocol-page .rprotocolnote{margin-top:var(--space-2)}
+}
+.report-print-surface{display:none}
+@media print{
+ #report:has(>.report-print-surface)>:not(.report-print-surface){display:none!important}
+ .report-print-surface{display:block}
+ .page-head{position:static;border-color:#bbb;padding:0 0 4mm;margin:0 0 7mm;background:white}
+ .page-head-child .page-head-row,.page-head-actions,.page-back,.appnav,.report-records{display:none!important}
+ .page-head h1{font-size:20pt;color:#111}
+ .reportwrap,.protocol-page{max-width:none!important;width:100%}
+ .report-scope,.rwk,.rd3{break-after:avoid}
+ .rtbl{display:table!important;table-layout:fixed;width:100%;max-width:none!important;overflow:visible!important}
+ .rtbl thead{display:table-header-group}
+ .rtbl th,.rtbl td{min-width:0!important;white-space:normal;overflow-wrap:anywhere;padding:2.5mm 2mm;font-size:10pt!important}
+ .rtbl th:first-child{width:40%}.rtbl th:last-child{width:18%}
+ .rtbl tr,.rexcard{break-inside:avoid}
+ .rprotocolnote{font-size:9pt!important}
+ .report-export-exercises .rexcard{margin-bottom:4mm}
+}
+
+/* Editing actions share the same content width on every viewport. */
+#bar .barwrap{width:100%;max-width:calc(var(--page-max-width) - 2 * var(--space-4));min-width:0}
+#bar .start-only{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2);min-width:0}
+#bar .start-only .bbtn{min-width:0;width:100%;min-height:calc(var(--touch-native) + var(--space-1));padding:var(--space-3);white-space:normal;font:var(--type-button)}
+#bar .start-only .bbtn:only-of-type{grid-column:1/-1}
+/* A full-width backplate appears only once the clock docks at the top. */
+.live-dock-marker{height:1px;margin-bottom:-1px;pointer-events:none}
+.live-dock{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--space-2));z-index:30;isolation:isolate;margin-bottom:var(--space-4)}
+.live-dock.is-docked:before{content:"";position:absolute;z-index:-1;top:calc(-1 * (env(safe-area-inset-top,0px) + var(--space-2)));bottom:calc(-1 * var(--space-2));left:50%;width:100vw;transform:translateX(-50%);background:var(--bg);border-bottom:1px solid var(--hair);pointer-events:none}
+body.training .livecard{margin-bottom:0;background:var(--panel);background:color-mix(in srgb,var(--acc) 8%,var(--bg))}
+body.training .livecard.paused{background:var(--panel);background:color-mix(in srgb,var(--kraft) 8%,var(--bg))}
+body.training .ex{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 112px)}
+.programgroup-title{font:var(--type-item-title);margin:var(--space-4) 0 var(--space-2)}
+.programgroup-note{font:var(--type-secondary);color:var(--muted);margin:0 0 var(--space-4)}
+
+/* A plan is one compact block, regardless of its source or active state. */
+.plans-root .plans-tools{justify-content:space-between;align-items:center;gap:var(--space-3);margin:0 0 var(--space-6)}
+.plans-tools .smallbtn{font:var(--type-button);white-space:normal}
+.plan-card-list{display:grid;gap:var(--space-3)}
+.plan-card{min-width:0;margin:0;padding:var(--space-4);border:1px solid var(--hair);border-radius:var(--radius-card);background:var(--panel)}
+.plan-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-2)}
+.plan-card-head>div{min-width:0;flex:1}
+.plan-card h3{margin:0;font:var(--type-item-title);overflow-wrap:anywhere}
+.plan-card-subtitle{margin:var(--space-1) 0 0;color:var(--ink2);font:var(--type-secondary)}
+.plan-card-head>.iconbtn{flex:none;width:44px;height:44px;margin:calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;border:0;background:none;color:var(--muted)}
+.plan-card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);margin-top:var(--space-2);font:var(--type-secondary);color:var(--muted)}
+.plan-card-status{color:var(--accent-mark);font-weight:600}
+.plan-card-actions{display:flex;flex-wrap:wrap;gap:0 var(--space-4);margin-top:var(--space-2)}
+.plan-card-actions .progtextaction{display:inline-flex;align-items:center;gap:var(--space-1);padding:var(--space-2) 0;min-height:var(--touch-target);font:var(--type-secondary)}
+.plan-card-actions .plan-card-open{color:var(--ink);font-weight:700}
+.plan-card-actions .ico{width:16px;height:16px}
+.plans-root .programothers{margin:var(--space-6) 0 var(--space-3);border-bottom:0}
+.plans-root .programothers[open]>summary{border-bottom:0}
+.plans-root .programothers>summary{font:var(--type-item-title);padding:var(--space-4) var(--space-8) var(--space-4) 0;min-height:var(--touch-target)}
+.plans-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-4)}
+.libbox>.plan-card{margin-bottom:var(--space-3)}
+.setup-choice b,.setup-explainer b{font:var(--type-item-title)}
+.setup-choice small,.setup-explainer span,.setupbox .libnote{font:var(--type-secondary)}
+.setupbox .setup-progress{flex-wrap:wrap}
+
+/* Preview headers are denser; the live set layout keeps its existing geometry. */
+.exrowd,body:not(.training):not(.correcting) .cardtop{grid-template-columns:20px minmax(0,1fr) 88px;column-gap:var(--space-1);position:relative}
+.exrowd>.exercise-index,.exrowd .rowcat,body:not(.training):not(.correcting) .cardtop>.exercise-index,body:not(.training):not(.correcting) .cardtop .cardcat{min-height:32px;width:auto}
+.exrowd .rowname{min-height:24px;padding:0}
+.exrowd .rowpresc{margin-top:var(--space-1)}
+.exrowd .row-toggle{grid-area:auto;position:absolute;right:var(--space-4);top:10px}
+body:not(.training):not(.correcting) .cardtop .cardtools{grid-area:auto;position:absolute;right:0;top:-6px}
+body:not(.training):not(.correcting) .cardtop .exnamelink{display:inline-flex;align-items:flex-start;min-height:var(--touch-target);padding:0}
+
+/* Berlin Neon: action and selection in Acid, secondary wayfinding in Violet. */
+.page-head:after{content:"";position:absolute;left:var(--page-left);bottom:-1px;width:var(--space-8);height:2px;background:var(--accent-mark)}
+.own-plans-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2);margin-bottom:var(--space-2)}
+.own-plans-heading h2,.plans-root .programothers>summary{font:var(--type-item-title);color:var(--ink)}
+.own-plans-heading h2{margin:0}
+.plan-count{color:var(--muted);font:var(--type-secondary);font-variant-numeric:tabular-nums}
+.own-plans-heading #collectionnew{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--touch-target);color:var(--skill);font:var(--type-secondary)}
+.own-plans-heading .ico{width:16px;height:16px}
+.plans-root .programothers{margin:var(--space-4) 0 0}
+.plans-root .programothers>summary{scroll-margin-top:calc(var(--page-top) + 64px)}
+.plans-root .programothers>summary:after{border-color:var(--skill)}
+.collection-filters{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-bottom:var(--space-4)}
+.collection-filters button{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--touch-target);max-width:100%;padding:var(--space-2) var(--space-3);border:1px solid var(--hair2);border-radius:var(--radius-control);background:var(--panel);color:var(--ink2);font:var(--type-secondary);overflow-wrap:anywhere;cursor:pointer}
+.collection-filters button[aria-pressed=true]{border-color:var(--skill);color:var(--skill);font-weight:700}
+.collection-filters .ico{width:16px;height:16px;flex:none}
+.plan-card{border-color:var(--skilll)}
+.plan-card.is-active{border-color:var(--accl)}
+.plan-card-head>.iconbtn,.plan-card-actions .plan-card-open,.plan-card-folder{color:var(--skill)}
+.plan-card-actions{gap:var(--space-1) var(--space-3)}
+.plan-card-actions .plan-activate{margin-left:auto;padding-inline:var(--space-3);border-radius:var(--radius-control);background:var(--accg);color:var(--acc);font-weight:700;text-decoration:none}
+.plan-card-actions .plan-activate:disabled{color:var(--muted);background:var(--panel2)}
+.plan-card-status{display:inline-flex;align-items:center;gap:var(--space-1)}
+.plan-card-status:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.plan-overview-meta,.plan-overview-scope{font:var(--type-secondary);color:var(--ink2);margin:0 0 var(--space-4)}
+.plan-overview-scope{color:var(--skill)}
+.plan-overview-day{margin-bottom:var(--space-3);border:1px solid var(--skilll);border-radius:var(--radius-card);background:var(--panel)}
+.plan-overview-day summary{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-4);min-height:var(--touch-target);cursor:pointer;list-style:none}
+.plan-overview-day summary::-webkit-details-marker{display:none}
+.plan-overview-day summary b{display:block;font:var(--type-item-title)}
+.plan-overview-day summary span>span{display:block;margin-top:var(--space-1);font:var(--type-secondary);color:var(--muted)}
+.plan-overview-day summary>.ico{flex:none;color:var(--skill);width:20px;height:20px}
+.plan-overview-day[open] summary>.ico{transform:rotate(90deg)}
+.plan-overview-day ul{list-style:none;margin:0;padding:0 var(--space-4)}
+.plan-overview-day li{display:grid;gap:var(--space-1);padding:var(--space-3) 0;border-top:1px solid var(--hair);font:var(--type-secondary);color:var(--ink2);overflow-wrap:anywhere}
+.plan-overview-day li strong{font:var(--type-item-title);color:var(--ink)}
+.plan-exercise-category{color:var(--c,var(--muted))}
+.plan-overview-actions{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-6)}
+/* Progress colors retain existing meanings: completion, time and strength. */
+.progress-page .rsummary{border-color:var(--skilll)}
+.progress-page .rmetric-completion .rval{color:var(--accent-mark)}
+.progress-page .rmetric-time .rval{color:var(--core)}
+.progress-page .rmetric-weight .rval{color:var(--kraft)}
+.report-block-progress{display:block;grid-column:1/-1;width:100%;height:8px;margin-top:var(--space-2);border:0;border-radius:var(--radius-control);overflow:hidden;appearance:none;background:var(--up);accent-color:var(--accent-mark)}
+.report-block-progress::-webkit-progress-bar{background:var(--up)}
+.report-block-progress::-webkit-progress-value{background:var(--accent-mark);border-radius:var(--radius-control)}
+.report-block-progress::-moz-progress-bar{background:var(--accent-mark);border-radius:var(--radius-control)}
+.progress-page .rprotocollink{border-color:var(--skilll)}
+.progress-page .rprotocollink>.ico,.report-exercise-link>.ico,.settings-row>.ico{color:var(--skill)}
+.report-values thead{background:var(--panel2)}
+@media print{.page-head:after,.report-block-progress{display:none}.progress-page .rmetric .rval{color:#111}}
+.plan-overview-day .amber .plan-exercise-category{color:var(--kraft)}
+.plan-overview-day .emerald .plan-exercise-category{color:var(--hyp)}
+.plan-overview-day .violet .plan-exercise-category{color:var(--skill)}
+.plan-overview-day .sky .plan-exercise-category{color:var(--core)}
+.plan-overview-day .orange .plan-exercise-category{color:var(--orange)}
+.plan-overview-day .rose .plan-exercise-category{color:var(--danger)}

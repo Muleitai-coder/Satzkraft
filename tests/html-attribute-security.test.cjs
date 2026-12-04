@@ -41,6 +41,7 @@ function functionSource(name) {
 test('escapes importable names and internal IDs before placing them in HTML attributes', () => {
   const payload = 'X" onfocus="globalThis.x=1';
   const context = {
+    currentExerciseSwap: () => payload,
     restPhase: null,
     restExId: null,
     restNextSet: -1,

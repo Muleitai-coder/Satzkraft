@@ -36,8 +36,21 @@ function loadRealBackupValidator() {
   vm.runInContext(html.slice(bereichStart, bereichEnd), context);
   vm.runInContext(html.slice(programStart, programEnd), context);
   vm.runInContext(html.slice(backupStart, backupEnd), context);
+  vm.runInContext(fs.readFileSync(new URL('../src/app/plan-collections.js', `file://${__filename}`), 'utf8'), context);
   return context;
 }
+
+test('malformed backup field types are rejected without throwing or mutating the input', () => {
+  const context = loadRealBackupValidator();
+  const raw = { schemaVersion: 5, active: 'p', programs: { p: { name: { toString: null }, archived: 'x' } }, store: { p: {} } };
+  const before = JSON.stringify(raw);
+  assert.match(context.validateBackupFile(raw), /Namen als Text/);
+  assert.equal(JSON.stringify(raw), before);
+  raw.programs.p.name = 'Test';
+  raw.programs.p.archived = false;
+  raw.programs.p.days = [{ ex: [{ name: { toString: null }, exerciseId: { toString: null } }] }];
+  assert.equal(typeof context.validateBackupFile(raw), 'string');
+});
 
 test('records full backups across all programs', () => {
   const storage = new Map();
@@ -308,6 +321,7 @@ test('normalization keeps the exact program set from a non-empty backup', () => 
   };
   Object.assign(context, backupPolicy);
   vm.createContext(context);
+  vm.runInContext(fs.readFileSync(new URL('../src/app/activity-history.js', `file://${__filename}`), 'utf8'), context);
   vm.runInContext(html.slice(html.indexOf('function personalExerciseError('), html.indexOf('var EXERCISE_REFERENCES=')), context);
   vm.runInContext(html.slice(start, end), context);
   const program = { name: 'Nur Backup', planMode: 'continuous', categories: {}, weeks: [{}], days: [{ key: 'A', ex: [] }] };
@@ -413,9 +427,14 @@ test('deleting a parent block preserves export/import compatibility immediately,
   assert.ok(program);
   const store = () => ({ tg: {}, barw: {}, notes: {}, logs: {}, history: [], workout: null, week: 1, day: program.days[0].key, removedEx: {}, pendingReplacements: [] });
   context.S = { schemaVersion: 5, personalExercises: {}, active: 'child', programs: { prior: structuredClone(program), child: { ...structuredClone(program), parent: 'prior' } }, store: { prior: store(), child: store() } };
-  Object.assign(context, { programWriteLocked: () => false, save() {}, renderLib() {} });
+  Object.assign(context, { localWriteBlocked: () => false, programWriteLocked: () => false, flushSave: () => false, renderLib() {} });
+  vm.runInContext(fs.readFileSync(new URL('../src/app/activity-history.js', `file://${__filename}`), 'utf8'), context);
   vm.runInContext(html.slice(html.indexOf('function deleteProgram(id)'), html.indexOf('function copyTextFallback')), context);
   assert.equal(context.validateBackupFile(JSON.parse(JSON.stringify(context.S))), null);
+  assert.equal(context.deleteProgram('prior'), false);
+  assert.ok(context.S.store.prior);
+  assert.equal(context.S.programs.child.parent,'prior');
+  context.flushSave=()=>true;
   assert.equal(context.deleteProgram('prior'), true);
   assert.equal(context.S.programs.child.parent, undefined);
   assert.equal(context.validateBackupFile(JSON.parse(JSON.stringify(context.S))), null);
@@ -444,4 +463,22 @@ test('backup limits consistently use UTF-8 bytes, including non-ASCII exercise n
   assert.equal(backupPolicy.backupFileTooLarge(20_000_001), true);
   assert.equal(backupPolicy.backupSizeError('ä'.repeat(10_000_000)), null);
   assert.match(backupPolicy.backupSizeError('ä'.repeat(10_000_001)), /20 MB/);
+});
+
+
+test('plan collections survive a full backup and reject dangling or duplicate assignments', () => {
+  const c = loadRealBackupValidator();
+  const raw = JSON.parse(fs.readFileSync(new URL('../TESTBACKUP-AUSWERTUNG.json', `file://${__filename}`), 'utf8'));
+  raw.planCollections={folders:[{id:'collection_gym',name:'Gym'}],assignments:{[raw.active]:'collection_gym'}};
+  assert.equal(c.validateBackupFile(raw),null);
+  c.S=raw;c.syncStore=()=>{};
+  const timer=fs.readFileSync(new URL('../src/app/timers-workout.js', `file://${__filename}`),'utf8');
+  const start=timer.indexOf('function backupJSON('),end=timer.indexOf('\nfunction ',start+1);
+  vm.runInContext(timer.slice(start,end),c);
+  assert.deepEqual(JSON.parse(c.backupJSON()).planCollections,raw.planCollections);
+  const bad=JSON.parse(JSON.stringify(raw));bad.planCollections.assignments[raw.active]='collection_missing';
+  assert.match(c.validateBackupFile(bad),/Planzuordnung/);
+  bad.planCollections=JSON.parse(JSON.stringify(raw.planCollections));bad.planCollections.folders.push({id:'collection_second',name:'GYM'});
+  assert.match(c.validateBackupFile(bad),/eindeutig/);
+  delete raw.planCollections;assert.equal(c.validateBackupFile(raw),null);
 });

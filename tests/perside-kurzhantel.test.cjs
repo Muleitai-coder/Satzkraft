@@ -161,10 +161,10 @@ test("Kurzhantel-Erkennung nutzt das Equipment-Feld der Bibliothek (auch über A
 });
 
 test("Kurzhantel-Hinweis, Startgewicht-Konventionen und Scheibenrechner-Titel sind eingebaut", () => {
-  assert.match(html, /khnote">Kurzhantel-Übung: Trag das Gewicht einer Hantel ein\./);
-  assert.match(html, /ex\.w&&!ex\.bw&&exerciseUsesDumbbells\(displayName\)/);
+  const card = slice("function exCardHtml", "var expandedPreviewRows");
+  assert.match(card, /ex\.w&&!ex\.bw&&exerciseUsesDumbbells\(displayName\)/);
+  assert.match(card, /Trag das Gewicht einer Hantel ein\.[\s\S]*?<p class="exsub">[\s\S]*?<div class="links">/);
   assert.match(html, /Was zählt als Gewicht\?/);
   assert.match(html, /Scheiben pro Seite \(Langhantel\)/);
   assert.match(html, /loadExerciseLibrary\(\)\.then\(function\(\)\{renderView\(\);\}\);/);
-  assert.match(html, /\.khnote\{/);
 });

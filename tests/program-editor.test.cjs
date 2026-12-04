@@ -66,7 +66,7 @@ test('starts in the familiar training view and separates novice from expert sett
     html,
     /function openProgramDraft[\s\S]*?editorExerciseIndex=null;[\s\S]*?renderProgramEditor\(\);/
   );
-  assert.match(html, />Training<\/button>.*>Wochen<\/button>.*>Details<\/button>/s);
+  assert.match(html, /var tabs=\{training:"Training",weeks:"Wochen",details:"Details"\}/);
   assert.match(html, /Anstrengung/);
   assert.match(html, /Satzzahlen der Trainingsgruppen/);
   assert.match(html, /Trainingsgruppen \('/);
@@ -76,18 +76,39 @@ test('starts in the familiar training view and separates novice from expert sett
 });
 
 test('covers the iPhone safe area below the editor actions', () => {
-  assert.match(html, /\.edsticky\{[^}]*padding:12px 18px calc\(12px \+ env\(safe-area-inset-bottom\)\)[^}]*background:var\(--barbg\)/);
-  assert.match(html, /--barbg:rgba\(8,9,11,\.92\)/);
-  assert.match(html, /--barbg:rgba\(239,236,229,\.92\)/);
-  assert.match(html, /\.edsticky,\.importactions\{[^}]*margin-bottom:-14px\}/);
+  const editor = html.slice(html.indexOf('function renderProgramEditor('), html.indexOf('function showEditorHelp('));
+  assert.match(editor, /class="edsticky"/);
+  assert.match(editor, /id="edsavecopy"/);
+  assert.match(editor, /id="edsavenewactive"/);
+  assert.match(html, /\.edsticky\{[^}]*position:sticky[^}]*padding:[^;}]*calc\(12px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(html, /\.importactions\{[^}]*padding:[^;}]*calc\(12px \+ env\(safe-area-inset-bottom\)\)/);
+  // A negative sticky offset consumes the safe-area padding even when the padding computes correctly.
+  assert.match(html, /\.libbox :is\(\.edsticky,\.importactions\)\{[^}]*bottom:0(?:px)?[;}]/);
+  assert.match(html, /\.libbox \.edsticky\{[^}]*background:var\(--bg\)/);
+  const css = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+  for (const selector of [':root', 'html[data-theme="light"]']) {
+    const start = css.indexOf(selector+'{');
+    assert.ok(start >= 0);
+    assert.match(css.slice(start,css.indexOf('}',start)), /--bg:\s*#[a-f\d]{6};/i, 'Deckende Hintergrundfarbe in beiden Farbschemata');
+  }
 });
 
-test('keeps iPhone back and close controls below the top safe area while scrolling', () => {
-  assert.match(html, /\.libbox\{[^}]*padding:calc\(env\(safe-area-inset-top\) \+ 20px\)/);
-  assert.match(html, /\.ohdr\{[^}]*position:sticky;top:env\(safe-area-inset-top\)[^}]*z-index:6/);
-  assert.match(html, /\.editorbox,\.subviewbox\{[^}]*padding:calc\(env\(safe-area-inset-top\) \+ 14px\)/);
-  assert.match(html, /id="editorback" aria-label="Zurück"/);
-  assert.match(html, /id="libclose" aria-label="Schließen"/);
+test('keeps the editor back control below the top safe area while scrolling', () => {
+  const header = html.slice(html.indexOf('function pageHeaderHtml('), html.indexOf('function activatePageBack('));
+  const rendered = vm.runInNewContext(header + '\npageHeaderHtml("Programm bearbeiten",{backId:"editorback"})', {
+    attr: String, esc: String, icon: () => ''
+  });
+  assert.match(rendered, /<header class="page-head page-head-child">/);
+  const back = rendered.match(/<button[^>]*id="editorback"[^>]*>/);
+  assert.ok(back, 'Der Unterseitenkopf enthält die Zurück-Taste des Editors');
+  assert.match(back[0], /class="page-back"/);
+  assert.match(back[0], /aria-label="Zurück"/);
+  assert.match(html.slice(html.indexOf('function renderProgramEditor('), html.indexOf('function showEditorHelp(')),
+    /pageHeaderHtml\([^;]*backId:'editorback'/);
+  assert.match(html, /--page-top:calc\(env\(safe-area-inset-top\) \+ 20px\)/);
+  assert.match(html, /\.page-head\{[^}]*position:sticky;top:0;z-index:[1-9]\d*;[^}]*padding:var\(--page-top\)/);
+  assert.match(html, /\.page-head-row\{[^}]*min-height:var\(--touch-target\)/);
+  assert.match(html, /\.page-back\{[^}]*min-height:var\(--touch-target\)/);
 });
 
 test('uses one clear rename path and compact program actions', () => {
@@ -95,7 +116,7 @@ test('uses one clear rename path and compact program actions', () => {
   assert.doesNotMatch(html, /libRenameId/);
   assert.match(html, /data-edit=/);
   assert.match(html, /progtextaction/);
-  assert.match(html, /Weitere Programme \('/);
+  assert.match(html, /id="own-plans-title"/);
   assert.doesNotMatch(html, /class="progaction del"/);
 });
 
@@ -120,20 +141,15 @@ test('warns about unsaved changes and locks the page behind the editor', () => {
   assert.match(html, /lockSurfaceScroll/);
 });
 
-test('uses a flat secondary program list and compact flexible actions', () => {
-  assert.match(html, /\.programothersbody \.progitem\{border:0/);
-  assert.match(html, /\.progitem\.active\{[^}]*background:var\(--panel\)/);
-  assert.match(html, /\.progactions\{display:flex/);
-  assert.match(html, /\.progtextaction\{[^}]*background:transparent/);
-  assert.match(html, /html\[data-theme="light"\] \.progitem\.active/);
+test('keeps plan entry points available through the simplified setup', () => {
   assert.doesNotMatch(html, /id="coachbtn"/);
-  assert.match(html, /id="importbtn"/);
+  assert.match(html, /id="setupimport"/);
   assert.match(html, /id="manualcreate"/);
   assert.match(html, /id="externalaibtn"/);
-  assert.match(html, /Manuell erstellen/);
-  assert.doesNotMatch(html, /Satzkraft KI-Coach/);
-  assert.match(html, /Mit ChatGPT &amp; Co\./);
-  assert.match(html, /Programm importieren/);
+  assert.match(html, /function renderPlanImportChoice/);
+  assert.match(html, /Antwort oder Datei einfügen/);
+  assert.match(html, /data-ai-mode="transfer"/);
+  assert.match(html, /data-ai-mode="create"/);
 });
 
 test('uses a shared preview and a dedicated unsaved draft mode', () => {
@@ -203,7 +219,7 @@ test('offers target and maximum timer modes while creating time exercises', () =
 
 test('edits guided warm-up and cool-down blocks with undo and limits', () => {
   assert.match(html, /Warm-up &amp; Cool-down/);
-  assert.match(html, /Rein zeitbasiert, geführt mit Timer/);
+  assert.match(html, /Eigene Übungen oder Vorschläge, geführt mit Timer/);
   assert.match(html, /data-ed-wucd-add=/);
   assert.match(html, /data-ed-wucd-move=/);
   assert.match(html, /data-ed-wucd-delete=/);
@@ -217,16 +233,17 @@ test('centers disclosure arrows and uses a plain information glyph', () => {
   assert.doesNotMatch(html, /info:'<circle/);
 });
 
-test('offers a complete external-AI handoff and exports from the program library', () => {
-  assert.match(html, /1 · Trainingswunsch eintragen/);
-  assert.match(html, /2 · Text für ChatGPT kopieren/);
-  assert.match(html, /3 · Ergebnis importieren/);
-  assert.match(html, /function externalAiPrompt\(wish\)/);
-  assert.match(html, /Antworte NUR mit dem/);
-  assert.match(html, /vollständigen fertigen JSON/);
+test('offers separate external-AI modes, a repair handoff and exports', () => {
+  assert.match(html, /function externalAiPrompt\(wish,mode\)/);
+  assert.match(html, /MEIN VORHANDENER PLAN/);
+  assert.match(html, /MEIN TRAININGSWUNSCH/);
+  assert.match(html, /function externalAiRepairPrompt\(issue\)/);
+  assert.match(html, /antworte nur mit dem vollständigen JSON/);
   assert.match(html, /id="externalwish"/);
   assert.match(html, /id="tplpromptcopy"/);
-  assert.match(html, /Exportieren &amp; Teilen/);
-  assert.match(html, /trainings_richtlinien/);
-  assert.match(html, /Startgewichte konservativ waehlen/);
+  assert.match(html, /Programm teilen',cls:'menu',action:showShareModal/);
+  const share = html.slice(html.indexOf('function showShareModal()'), html.indexOf('var exerciseLibraryView='));
+  assert.match(share, /label:"Als Text kopieren"[\s\S]*exportCurrentJSON\(\)/);
+  assert.match(share, /label:"Als Datei"[\s\S]*downloadText\(/);
+  assert.match(html, /Optimiere oder periodisiere ihn nicht ungefragt/);
 });

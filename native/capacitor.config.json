@@ -6,6 +6,7 @@
     "contentInset": "never",
     "backgroundColor": "#0a0b0d",
     "preferredContentMode": "mobile",
+    "zoomEnabled": true,
     "scheme": "App"
   },
   "plugins": {

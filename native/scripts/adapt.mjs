@@ -49,7 +49,7 @@ export function adaptApp(source, overrides) {
   // Native overlay buttons remain usable if a storage error blocked the core UI.
   if (source.split('if(notice.contains(target)){').length !== 2) throw new Error('Native recovery hook changed');
   source = source.replace('if(notice.contains(target)){', 'if(window.SatzkraftNative.ownsControl(target))return;\n if(notice.contains(target)){');
-  source += '\nwindow.SatzkraftNative.bind({ flush: flushSave, backup: backupJSON });\n';
+  source += '\nwindow.SatzkraftNative.bind({ flush: flushSave, resumeTimers: resumeWorkoutTimers, backup: backupJSON, openTraining: openTrainingFromNative, isStarting: () => localWriterState === "pending" });\n';
   parseJS(source);
   // Every transformed asynchronous call must be awaited, including recovery.
   fullAncestor(parseJS(source), (node, state, ancestors) => {

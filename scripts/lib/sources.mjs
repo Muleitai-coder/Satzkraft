@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, relative } from 'node:path';
 import { Script } from 'node:vm';
@@ -8,12 +8,13 @@ export const root = fileURLToPath(new URL('../../', import.meta.url));
 // The manifest is ordered because the compatibility application still shares
 // one scope. No implicit filesystem traversal or extra publishable files.
 export async function readApplication() {
+  const sourceRoot = await realpath(resolve(root, 'src'));
   const manifest = JSON.parse(await readFile(resolve(root, 'src/sources.json'), 'utf8'));
   const paths = ['src/shell.html', manifest.theme, ...manifest.styles, ...manifest.scripts];
   if (new Set(paths).size !== paths.length) throw new Error('Duplicate source in manifest');
   const sources = new Map();
   for (const path of paths) {
-    if (!path.startsWith('src/') || relative(root, resolve(root, path)).startsWith('..')) {
+    if (!path.startsWith('src/') || relative(sourceRoot, await realpath(resolve(root, path))).startsWith('..')) {
       throw new Error(`Source outside src/: ${path}`);
     }
     sources.set(path, await readFile(resolve(root, path), 'utf8'));

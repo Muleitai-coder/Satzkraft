@@ -41,7 +41,7 @@ function fixture(shared, options = {}) {
     KEY: 'cali-plan-v3', DATA_SCHEMA_VERSION: 5,
     RESET_GENERATION_KEY: 'satzkraft-reset-v1', localResetGeneration: '', localDataDeletionPending: false,
     THEME_KEY: 'training-theme-v1', BACKUP_META_KEY: 'satzkraft-backup-meta-v1',
-    PERSIST_REQUEST_KEY: 'satzkraft-storage-persist-v1', REDESIGN_NOTICE_KEY: 'satzkraft-design-update-v1',
+    PERSIST_REQUEST_KEY: 'satzkraft-storage-persist-v1', REDESIGN_NOTICE_KEY: 'satzkraft-berlin-neon-uebernahme-v1',
     localWriterState: 'pending', localWriterRelease: null, localWriterRequest: 0,
     localStoredSnapshot: null, localWriterDirty: false, localWriterDraftSecured: false,
     localWriterCompletion: Promise.resolve(), localWriterInitialized: false, storageErrorShown: false, loadIssueRaw: '', loadIssueText: '',
@@ -74,8 +74,8 @@ function fixture(shared, options = {}) {
   vm.createContext(context);
   vm.runInContext(source('function localWriteBlocked()', 'function currentTheme()'), context);
   vm.runInContext(source('function persist()', '// ---------- Programm-Zugriff'), context);
-  vm.runInContext(source('function localAppStorageKeys()', 'function showPrivacyInfo()'), context);
-  vm.runInContext(source('function confirmBackupRestore(raw)', 'function importBackup(text)'), context);
+  vm.runInContext(source('function localAppStorageKeys()', 'function confirmClearAllLocalData()'), context);
+  vm.runInContext(source('function confirmBackupRestore(', 'function importBackup('), context);
   vm.runInContext(source('function localWindowHasDraft()', '// ---------- PWA ----------'), context);
   return { context, callbacks, notice, dialogs, tasks };
 }

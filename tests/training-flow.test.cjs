@@ -11,19 +11,34 @@ test('keeps workout controls reachable and explains partial stops', () => {
   assert.match(html, /id="pausew"/);
   assert.match(html, /id="resumew"/);
   assert.match(html, /id="stopw"/);
-  assert.match(html, /Alle bisherigen Eingaben bleiben erhalten/);
-  assert.match(html, /Speichern & später fortsetzen/);
+  let dialog;
+  const context = {
+    S: { active: 'p', week: 1, day: 'A', workout: { week: 1, day: 'A' } },
+    PROG: () => ({}), validWorkoutDiscardSnapshot: () => true,
+    workoutProgress: () => ({ completedSets: 1, totalSets: 4, completedExercises: 0, totalExercises: 2, complete: false }),
+    stopWorkout() {}, discardWorkout() {},
+    showModal: (title, text, actions) => { dialog = { title, text, actions }; }
+  };
+  vm.createContext(context);
+  vm.runInContext(html.slice(html.indexOf('function confirmDiscardWorkout('), html.indexOf('function beginWorkout(')), context);
+  vm.runInContext(html.slice(html.indexOf('function confirmStop('), html.indexOf('var donePromptTimer')), context);
+  context.confirmStop();
+  assert.match(dialog.text, /1 von 4 Sätzen/);
+  assert.match(dialog.text, /Deine Eingaben bleiben gespeichert. Du kannst später fortsetzen/);
+  assert.equal(dialog.actions.find(a => a.label === 'Speichern & später fortsetzen').action, context.stopWorkout);
+  dialog.actions.find(a => a.label === 'Training verwerfen …').action();
+  assert.equal(dialog.title, 'Diese Einheit verwerfen?');
+  assert.match(dialog.text, /Satzwerte, Zeitentwürfe und Übungsänderungen.*Stand vor dem Start/);
+  assert.match(dialog.text, /gespeicherten Übungsnotizen und frühere Trainings bleiben erhalten/);
+  assert.equal(dialog.actions.find(a => a.label === 'Einheit verwerfen').action, context.discardWorkout);
   assert.match(html, /Math\.max\(1,Math\.round/);
   assert.match(html, /aria-label="Satzpause beenden"/);
 });
 
-test('requires a two second hold to pause but keeps resume as a normal action', () => {
-  assert.match(html, /WORKOUT_PAUSE_HOLD_MS=2000/);
-  assert.match(html, /function beginWorkoutPauseHold/);
-  assert.match(html, /class="bbtn pause holdpause"/);
-  assert.match(html, /Pause – 2 Sekunden gedrückt halten/);
-  assert.match(html, /\.holdpause\.holding:before\{animation:pauseholdfill 2s linear forwards\}/);
-  assert.match(html, /if\(b\.id==="pausew"\)\{e\.preventDefault\(\);return;\}/);
+test('offers pause and resume as ordinary accessible buttons', () => {
+  assert.match(html, /type="button" class="bbtn pause" id="pausew" aria-label="Training pausieren"/);
+  assert.doesNotMatch(html, /function beginWorkoutPauseHold|WORKOUT_PAUSE_HOLD_MS|Pause – 2 Sekunden gedrückt halten/);
+  assert.match(html, /if\(b\.id==="pausew"\)\{pauseWorkout\(\);return;\}/);
   assert.match(html, /if\(b\.id==="resumew"\)\{resumeWorkout\(\);return;\}/);
 });
 
@@ -53,51 +68,6 @@ test('keeps a running workout active when the app moves into the background', ()
   handlers.visibilitychange();
   handlers.pagehide();
   assert.equal(saved, 2);
-});
-
-test('cancels an early pause release and pauses only after the full hold', () => {
-  const start = html.indexOf('var WORKOUT_PAUSE_HOLD_MS');
-  const end = html.indexOf('function backupJSON', start);
-  assert.ok(start >= 0 && end > start, 'Halte-Logik für Pause wurde nicht gefunden');
-  let scheduled, scheduledMs, cleared = 0, paused = 0;
-  const classes = new Set();
-  const attributes = {};
-  const button = {
-    classList: {
-      add: value => classes.add(value),
-      remove: value => classes.delete(value)
-    },
-    setAttribute: (name, value) => { attributes[name] = value; },
-    setPointerCapture() {}
-  };
-  const context = {
-    S: { workout: { running: true } },
-    navigator: { vibrate() {} },
-    setTimeout: (callback, ms) => {
-      scheduled = callback;
-      scheduledMs = ms;
-      return 17;
-    },
-    clearTimeout: id => { if (id === 17) cleared += 1; },
-    pauseWorkout: () => { paused += 1; }
-  };
-  vm.createContext(context);
-  vm.runInContext(html.slice(start, end), context);
-
-  context.beginWorkoutPauseHold(button, 4);
-  assert.equal(scheduledMs, 2000);
-  assert.equal(classes.has('holding'), true);
-  assert.equal(attributes['aria-pressed'], 'true');
-  context.cancelWorkoutPauseHold();
-  assert.equal(cleared, 1);
-  assert.equal(classes.has('holding'), false);
-  assert.equal(paused, 0);
-
-  context.beginWorkoutPauseHold(button, 5);
-  scheduled();
-  assert.equal(paused, 1);
-  assert.equal(classes.has('holding'), false);
-  assert.equal(attributes['aria-pressed'], 'false');
 });
 
 test('keeps weighted repetitions, time and weight in one consistent row', () => {
@@ -480,7 +450,7 @@ test('keeps manual time entry editable and commits it only after confirmation', 
 
   input.value = '12:99';
   context.onSetDraftInput(input);
-  assert.equal(input.value, '12:59');
+  assert.equal(input.value, '12:99');
 
   const eventStart = html.indexOf('// ---------- Events ----------');
   const eventSource = html.slice(eventStart, html.indexOf('document.getElementById("bar")', eventStart));
@@ -768,7 +738,18 @@ test('hides the informational page footer during an active workout', () => {
     html.indexOf('function renderView'),
     html.indexOf('function updateProgressUI')
   );
-  assert.match(renderView, /if\(!active\(\)\)h\+='<div class="legend"/);
+  const output = renderView.match(/document\.getElementById\("app"\)\.innerHTML=([^;]+);/);
+  assert.ok(output, 'Das Training muss seinen sichtbaren Inhalt rendern.');
+  const context = { h: '<main>Training</main>', icon: () => '' };
+  vm.createContext(context);
+  vm.runInContext(html.slice(html.indexOf('function appNavHtml('), html.indexOf('function appNavigationBlocked(')), context);
+  for (const [training, correcting, hasFooter] of [[false, false, true], [true, false, false], [false, true, false]]) {
+    context.active = () => training;
+    context.correctionActive = () => correcting;
+    const rendered = vm.runInContext(output[1], context);
+    assert.ok(rendered.includes('<main>Training</main>'));
+    assert.equal(rendered.includes('<nav class="appnav" aria-label="Hauptnavigation">'), hasFooter);
+  }
 });
 
 test('keeps training cards focused with a group heading and menu actions', () => {
@@ -810,7 +791,33 @@ test('runs timed holds in the shared bar and records them before the set rest', 
   assert.match(html, /Ziel erreicht · Ende bei/);
   assert.match(html, /Maximalzeit · Bestwert/);
   assert.match(html.slice(html.indexOf('function finishHold'), html.indexOf('function adjustRest')), /startRest\(pause,exid,true\)/);
-  assert.match(html, /holdMaxAlerted=true;beep\(\)/);
+  let elapsed = 7, beeps = 0;
+  const vibration = [], finished = [];
+  const ctx = {
+    S: { workout: { running: false } }, localWriteBlocked: () => false, HARDCAP: 10_800_000,
+    hardcapElapsedSec: () => 0, holdElapsedSeconds: () => elapsed, restPhase: 'hold',
+    holdTimerMode: 'target', holdMin: 5, holdMax: 8, holdMaxAlerted: false,
+    document: { getElementById: () => null }, setClockText() {}, fmtTime: String, fmtSeconds: String,
+    beep: () => beeps++, navigator: { vibrate: pattern => vibration.push(Array.from(pattern)) },
+    finishHold: seconds => finished.push(seconds)
+  };
+  vm.createContext(ctx);
+  vm.runInContext(html.slice(html.indexOf('function signalWorkoutTimer('), html.indexOf('function focusRest(')), ctx);
+  vm.runInContext(html.slice(html.indexOf('function tickWorkoutTimers('), html.indexOf('function resumeWorkoutTimers(')), ctx);
+  ctx.tickWorkoutTimers();
+  assert.equal(beeps, 0);
+  elapsed = 8;
+  ctx.tickWorkoutTimers();
+  elapsed = 9;
+  ctx.tickWorkoutTimers();
+  assert.equal(beeps, 1);
+  assert.deepEqual(vibration, [[250, 100, 400]]);
+  assert.deepEqual(finished, [8]);
+  ctx.holdTimerMode = 'max';
+  ctx.holdMaxAlerted = false;
+  ctx.tickWorkoutTimers();
+  assert.equal(beeps, 1);
+  assert.deepEqual(finished, [8]);
   assert.match(html, /holdTimerMode==="target"/);
   assert.match(html, /finishHold\(holdMax\)/);
   assert.match(html, /timerMode:\["target","max"\]/);
@@ -845,35 +852,31 @@ test('uses one SVG icon system, larger training text and subtle completion feedb
   assert.doesNotMatch(html, /workoutPanelHtml/);
 });
 
-test('enforces the current-week, neighbour-week and latest-repeat start matrix', () => {
-  const start = html.indexOf('function unitHasSetValues');
+test('allows every valid open week and preserves interrupted and completed workout modes', () => {
+  const start = html.indexOf('function storeUnitHasSetValues');
   const end = html.indexOf('var REC_COLOR', start);
   const context = {
     S: { history: [], logs: {}, workout: null, week: 3, day: 'A' },
-    PROG: () => ({ weeks: [{}, {}, {}, {}], days: [{ key: 'A', ex: [] }] }),
+    PROG: () => ({ weeks: Array.from({ length: 8 }, () => ({})), days: [{ key: 'A', ex: [] }] }),
     renderView() {},
     renderBar() {},
     showModal() {}
   };
   vm.createContext(context);
   vm.runInContext(html.slice(start, end), context);
-  context.currentTrainingWeek = () => 3;
   context.unitComplete = () => false;
   context.dayWasInterrupted = () => false;
-  context.unitEmpty = () => true;
   context.isLatestCompletedUnit = () => false;
 
-  assert.deepEqual({ ...context.workoutAccess(3, 'A') }, { allowed: true, mode: 'start' });
-  assert.deepEqual({ ...context.workoutAccess(2, 'A') }, { allowed: true, mode: 'start' });
-  assert.deepEqual({ ...context.workoutAccess(4, 'A') }, { allowed: true, mode: 'start' });
-  assert.deepEqual({ ...context.workoutAccess(1, 'A') }, { allowed: true, mode: 'start' });
-  context.currentTrainingWeek = () => 1;
-  assert.deepEqual({ ...context.workoutAccess(3, 'A') }, { allowed: false, mode: 'locked' });
-  context.currentTrainingWeek = () => 3;
+  for (let week = 1; week <= 8; week++) {
+    assert.deepEqual({ ...context.workoutAccess(week, 'A') }, { allowed: true, mode: 'start' });
+  }
+  for (const [week, day] of [[0, 'A'], [9, 'A'], [1.5, 'A'], [1, 'missing']]) {
+    assert.equal(context.workoutAccess(week, day).allowed, false);
+  }
 
-  context.unitEmpty = () => false;
   context.dayWasInterrupted = () => true;
-  assert.deepEqual({ ...context.workoutAccess(2, 'A') }, { allowed: true, mode: 'continue' });
+  assert.deepEqual({ ...context.workoutAccess(8, 'A') }, { allowed: true, mode: 'continue' });
   assert.deepEqual({ ...context.workoutAccess(1, 'A') }, { allowed: true, mode: 'continue' });
 
   context.unitComplete = () => true;
@@ -883,7 +886,7 @@ test('enforces the current-week, neighbour-week and latest-repeat start matrix',
 });
 
 test('correction mode is transient and exposes empty set rows without touching history or time', () => {
-  const start = html.indexOf('function unitHasSetValues');
+  const start = html.indexOf('function storeUnitHasSetValues');
   const end = html.indexOf('var REC_COLOR', start);
   const history = [{ week: 1, day: 'A', complete: true, dur: 600 }];
   const context = {

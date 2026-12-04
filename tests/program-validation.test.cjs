@@ -9,6 +9,7 @@ const end = html.indexOf("function setActive(", start);
 assert.ok(start > 0 && end > start, "validation source section must exist");
 
 const context = {
+    programInputSizeError: require('../src/core/program-input.js').programInputSizeError,
   CAT_COLORS: ["amber", "emerald", "violet", "sky", "orange", "rose", "slate"],
   LIMITS: { maxDays: 7, maxWeeks: 16, maxExPerDay: 12, maxSets: 10, maxNameLen: 30, maxLabelLen: 16 },
   WD_MAP: { montag: 0, mo: 0, monday: 0, dienstag: 1, di: 1, tuesday: 1, mittwoch: 2, mi: 2, wednesday: 2, donnerstag: 3, do: 3, thursday: 3, freitag: 4, fr: 4, friday: 4, samstag: 5, sa: 5, saturday: 5, sonntag: 6, so: 6, sunday: 6 },
@@ -83,6 +84,43 @@ function parse(program) {
   return context.parseProgram(JSON.stringify(program));
 }
 
+test("program inputs enforce the same UTF-8 byte boundary before parsing", () => {
+  const { programInputSizeError } = require('../src/core/program-input.js');
+  const exact = '€'.repeat(1_666_666) + 'ab';
+  assert.equal(Buffer.byteLength(exact, 'utf8'), 5_000_000);
+  assert.equal(programInputSizeError(exact), null);
+  assert.match(programInputSizeError(exact + 'x'), /5 MB/);
+  const program = validProgram();
+  program._anleitung = '€'.repeat(1_666_667);
+  const source = JSON.stringify(program), before = JSON.stringify(context.S);
+  assert.ok(source.length < 5_000_000);
+  const result = context.prepareProgramImport(source, 'json');
+  assert.match(result.error.message, /5 MB/);
+  assert.equal(result.sourceText, source);
+  assert.equal(result.program, undefined);
+  assert.equal(JSON.stringify(context.S), before);
+});
+
+test("invalid JSON field types return an actionable error and preserve source and state", () => {
+  for (const weekday of [{ toString: null }, ['Montag'], null, 1, '__proto__', 'constructor']) {
+    const program = validProgram();
+    program.days[0].weekday = weekday;
+    const source = JSON.stringify(program), before = JSON.stringify(context.S);
+    const parsed = context.parseProgram(source);
+    assert.match(parsed.err, /weekday/);
+    const prepared = context.prepareProgramImport(source, 'json');
+    assert.ok(prepared.error);
+    assert.equal(prepared.sourceText, source);
+    assert.equal(JSON.stringify(context.S), before);
+  }
+  for (const mutate of [p => p.version = { toString: null }, p => p.weeks[0].rir = { toString: null }, p => p.weeks[0].phase = { toString: null }]) {
+    const program = validProgram(); mutate(program);
+    const source = JSON.stringify(program);
+    assert.ok(context.parseProgram(source).err);
+    assert.ok(context.prepareProgramImport(source, 'json').error);
+  }
+});
+
 test("accepts arbitrary exercise names and preserves supported fields", () => {
   const program = validProgram();
   program.days[0].exercises[0].sets = 4;
@@ -94,6 +132,53 @@ test("accepts arbitrary exercise names and preserves supported fields", () => {
   assert.equal(result.prog.days[0].ex[0].sets, 4);
   assert.deepEqual(Array.from(result.prog.days[0].ex[0].reps), [6, 9]);
   assert.equal(result.prog.description, "Ein frei benannter Plan aus einer beliebigen KI.");
+});
+
+test("rejects mistyped weight flags instead of changing the exercise recording mode", () => {
+  const before = JSON.stringify(context.S);
+  for (const field of ["weighted", "bodyweight"]) {
+    for (const invalid of ["false", "true", 0, 1, null, {}, []]) {
+      const program = validProgram();
+      const exercise = program.days[0].exercises[0];
+      if (field === "weighted") {
+        delete exercise.increment;
+        delete exercise.startWeight;
+      }
+      exercise[field] = invalid;
+      const result = parse(program);
+      assert.match(result.err, new RegExp('"' + field + '" muss true oder false sein'), field + ': ' + JSON.stringify(invalid));
+      assert.equal(result.path, "days[0].exercises[0]." + field);
+      assert.equal(result.prog, undefined);
+      const prepared = context.prepareProgramImport(JSON.stringify(program), "json", "KI-Antwort");
+      assert.ok(prepared.error, "preview must reject invalid flags too");
+      assert.equal(JSON.stringify(context.S), before, "rejected imports must preserve saved data");
+    }
+  }
+});
+
+test("preserves missing and boolean weight flags for free exercises", () => {
+  for (const weighted of [undefined, false, true]) {
+    const program = validProgram();
+    const exercise = program.days[0].exercises[0];
+    if (weighted === undefined) delete exercise.weighted;
+    else exercise.weighted = weighted;
+    if (weighted !== true) {
+      delete exercise.increment;
+      delete exercise.startWeight;
+    }
+    const result = parse(program);
+    assert.equal(result.err, undefined);
+    assert.equal(result.prog.days[0].ex[0].w, weighted === true);
+    assert.equal(result.prog.days[0].ex[0].bw, false);
+  }
+  for (const bodyweight of [false, true]) {
+    const program = validProgram();
+    program.days[0].exercises[0].bodyweight = bodyweight;
+    const result = parse(program);
+    assert.equal(result.err, undefined);
+    assert.equal(result.prog.days[0].ex[0].w, true);
+    assert.equal(result.prog.days[0].ex[0].bw, bodyweight);
+  }
 });
 
 test("validates and roundtrips optional exercise timeline fields", () => {

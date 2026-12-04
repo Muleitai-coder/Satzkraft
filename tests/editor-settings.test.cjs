@@ -32,7 +32,6 @@ vm.runInContext(slice("function cloneJSON", "function editorBuildRefMap"), ctx);
 vm.runInContext(slice("function editorPhaseLabel", "function editorRirOptions"), ctx);
 vm.runInContext(slice("function editorDraftSets", "function editorExerciseMeta"), ctx);
 vm.runInContext(slice("function editorFieldValue", "function editorAddCategory"), ctx);
-ctx.editorOption = (value, label, current) => "[" + value + (String(current) === String(value) ? "*" : "") + "]";
 vm.runInContext(slice("function editorRirOptions", "function editorDraftSets"), ctx);
 
 function draft() {
@@ -79,25 +78,26 @@ test("Matrix: Progressions-Settings, progressionMode und fromWeek/untilWeek blei
 /* ---------- 2. RIR-Auswahl mit Bereichen ---------- */
 
 test("RIR: Einzelwerte 0–4 und Bereiche 4-5, 3-4, 2-3, 1-2 sind wählbar; unbekannte Werte bleiben erhalten", () => {
-  const options = ctx.editorRirOptions("3-4");
-  ["[4-5]", "[4]", "[3-4*]", "[3]", "[2-3]", "[2]", "[1-2]", "[1]", "[0]"].forEach(o =>
-    assert.ok(options.indexOf(o) >= 0, `RIR-Option ${o} fehlt: ${options}`));
-  assert.ok(ctx.editorRirOptions("5-6").indexOf("[5-6*]") >= 0, "Bisheriger unbekannter Wert bleibt wählbar");
+  const values = Array.from(ctx.editorRirOptions("3-4"), option => option.value);
+  assert.deepEqual(values, ["", "4-5", "4", "3-4", "3", "2-3", "2", "1-2", "1", "0"]);
+  const legacy = ctx.editorRirOptions("5-6").filter(option => option.value === "5-6");
+  assert.equal(legacy.length, 1, "Bisheriger unbekannter Wert bleibt wählbar");
+  assert.match(legacy[0].label, /5-6/);
 });
 
 test("RIR: Vorlagen-Werte sind jetzt ohne Umweg im Editor wählbar", () => {
   const vorlage = JSON.parse(fs.readFileSync(new URL("../programme/gym-ganzkoerper-beginner.json", `file://${__dirname}/`), "utf8"));
   const alleRir = vorlage.weeks.map(w => String(w.rir));
-  const options = ctx.editorRirOptions("");
-  alleRir.forEach(r => assert.ok(options.indexOf("[" + r + "]") >= 0, `Vorlagen-RIR ${r} nicht wählbar`));
+  const options = new Set(ctx.editorRirOptions("").map(option => option.value));
+  alleRir.forEach(r => assert.ok(options.has(r), `Vorlagen-RIR ${r} nicht wählbar`));
 });
 
 /* ---------- 3. Untertitel und Bereich im Details-Tab ---------- */
 
 test("Details-Tab rendert Untertitel und Bereich", () => {
   assert.match(html, /data-ed-program="art"/);
-  assert.match(html, /<select data-ed-program="bereich">/);
-  assert.match(html, />Kein Bereich</);
+  assert.match(html, /data-ed-program="bereich"/);
+  assert.match(html, /Kein Bereich/);
 });
 
 test("Handler: Untertitel und Bereich werden gesetzt und bei Leerung wieder entfernt", () => {

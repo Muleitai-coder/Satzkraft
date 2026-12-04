@@ -1,0 +1,74 @@
+/* Berlin Neon v1.2 — isolated local design working state.
+   The wordmark is an outlined asset; Hanken stays the interface family. */
+::selection{background:var(--accfill);color:var(--onacc)}
+input,textarea{caret-color:var(--acc);accent-color:var(--acc)}
+a{text-underline-offset:.18em}
+.topright{gap:12px;margin-bottom:20px;min-height:48px}
+.topright .brand{display:block;flex:none;width:204px;height:33px;margin-right:auto;line-height:0}
+.brand img{display:block;width:100%;height:auto}
+.brand .brand-light{display:none}
+html[data-theme="light"] .brand .brand-dark{display:none}
+html[data-theme="light"] .brand .brand-light{display:block}
+.workout-navigation .iconbtn{color:var(--ink2);border:1px solid var(--hair);border-radius:var(--radius-control)}
+.viewnav{display:flex;gap:24px;align-items:center;border-bottom:1px solid var(--hair);margin:0 0 24px}
+.viewnav>*{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 0 12px;font:700 14px/1.2 var(--font);border-radius:0}
+.viewnav [aria-current]{color:var(--ink);border-bottom:2px solid var(--acc);margin-bottom:-1px}
+.viewnav .linkbtn{color:var(--muted)}
+.viewnav .linkbtn:hover{background:none;color:var(--ink)}
+.view-status{font:600 13px/1.4 var(--font);color:var(--ink2);margin:0 0 8px}
+.hdr .ptitle{font-size:30px;line-height:1.12;letter-spacing:-.025em;margin-top:0;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
+.ptitle .pnsub2{font-size:15px;line-height:1.4;font-weight:500;letter-spacing:0;margin-top:6px}
+.chiprow{gap:7px;margin-top:16px}
+.chip{font:600 12px/1.3 var(--font);letter-spacing:0;text-transform:none;padding:5px 9px;border-radius:6px}
+.hdr{margin-bottom:24px}
+.blockcard{padding:20px;border-radius:var(--radius-card)}
+.bigwk{font-size:48px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.bigwk span{font-size:20px}
+.phasepill{font:700 12px/1.3 var(--font);letter-spacing:0;text-transform:none;border-radius:6px}
+.blockrir{font-size:11px;text-transform:none;letter-spacing:0}
+.blocknote{font-size:14px;line-height:1.5;margin-top:10px}
+.rail{margin-top:12px;gap:6px}
+.railslot.cur .railbar{height:8px;background:var(--accfill);box-shadow:none;animation:none}
+.railnav{border-radius:12px}
+.wday{border-radius:10px;min-height:58px;justify-content:center}
+.wday.active{box-shadow:none;border-color:var(--acc)}
+html[data-theme="light"] .railslot.cur .railbar{border:1px solid var(--ink)}
+.todayhdr{margin:28px 0 14px;align-items:flex-end}
+.training-day{font:500 13px/1.4 var(--font);color:var(--muted);margin-bottom:3px}
+.todayhdr h2{font-size:22px;line-height:1.2;margin:0;letter-spacing:-.02em}
+.todaycount{padding-bottom:3px}
+.exrowd:hover{background:var(--panel);transform:none}
+.exrowd .rowbar,.pvrow .rowbar{width:1px;border-radius:0}
+.exrowd .rowcat,.pvrow .rowcat{font:600 11px/1.3 var(--font);letter-spacing:0;text-transform:none}
+.exrowd .rowname,.pvrow .rowname{font-size:16px;line-height:1.35;margin-top:4px}
+.exrowd .rowpresc,.pvrow .rowpresc{font-size:11px;line-height:1.5;margin-top:5px}
+.ex:before{width:1px}
+.exname{font-size:18px}
+.cardcat{font-family:var(--font);letter-spacing:0;text-transform:none}
+.bbtn.go{box-shadow:none}
+.bbtn,.mbtn,.smallbtn{border-radius:var(--radius-control)}
+#bar{background:var(--barbg);backdrop-filter:none;-webkit-backdrop-filter:none}
+.livecard{border-radius:var(--radius-card)}
+.livelabel{font:600 13px/1.4 var(--font);letter-spacing:0;text-transform:none}
+.reporthead{backdrop-filter:none;-webkit-backdrop-filter:none}
+.reporthead .topright{flex-wrap:wrap}
+.reportactions{margin-left:auto}
+.reporthead .hdr,.libbox .hdr{margin-bottom:24px}
+.createtile b{font-size:14px}
+.tplname{font-size:17px}
+.tpldesc{font-size:14px;line-height:1.5}
+.tpllevel,.tplgoal{font-family:var(--font);letter-spacing:0;text-transform:none}
+.tplbar{width:1px}
+@media(max-width:380px){
+ .topright{column-gap:8px;flex-wrap:wrap}
+ .topright .archive-link{order:2;flex-basis:100%;text-align:right}
+ .viewnav{gap:20px}
+ .hdr .ptitle{font-size:28px}
+ .blockcard{padding:16px}
+ .blockrir{font-size:10px}
+}
+@media print{
+ .brand-dark{display:none!important}
+ .brand-light{display:block!important}
+ .viewnav{display:none}
+}

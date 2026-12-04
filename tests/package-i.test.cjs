@@ -25,7 +25,7 @@ test('calculates the mathematical weight per side without assuming available pla
 
 test('keeps bar weights and notes in every store lifecycle path', () => {
   assert.match(html, /function newStore\(prog\)\{return\{tg:\{\},barw:\{\},notes:\{\}/);
-  assert.match(html, /function syncStore\(\)\{S\.store\[S\.active\]=\{tg:S\.tg,barw:S\.barw,notes:S\.notes/);
+  assert.match(html, /function syncStore\(\)\{[^\n]*S\.store\[S\.active\]=\{tg:S\.tg,barw:S\.barw,notes:S\.notes/);
   assert.match(html, /S\.tg=st\.tg;S\.barw=st\.barw;S\.notes=st\.notes/);
   assert.match(html, /function migrateReplaceStore[\s\S]*JSON\.parse\(JSON\.stringify\(oldStore/);
   assert.match(html, /st\.barw!=null&&!plainObject\(st\.barw\)/);
@@ -124,8 +124,9 @@ test('uses one hold-timer color and tappable explanation terms', () => {
   assert.match(html, /class="infoterm" data-info=/);
   assert.doesNotMatch(html, /class="infobtn"/);
   assert.match(html, /aria-label="Erklärung:/);
-  assert.match(html, /id="manualcreate" aria-label=/);
-  assert.match(html, /id="externalaibtn" aria-label=/);
+  // Text buttons receive their accessible name from the visible label.
+  assert.match(html, /id="manualcreate"[^>]*>Selbst erstellen<\/button>/);
+  assert.match(html, /id="externalaibtn"[^>]*>Eigenen Plan übernehmen<\/button>/);
 });
 
 test('isolates open surfaces and exposes selected states to assistive technology', () => {
@@ -168,9 +169,11 @@ test('isolates open surfaces and exposes selected states to assistive technology
 });
 
 test('accounts for landscape safe areas and keeps compact editor targets tappable', () => {
-  assert.match(html, /\.wrap\{[^}]*safe-area-inset-right[^}]*safe-area-inset-left/);
+  assert.match(html, /--page-left:max\(16px,env\(safe-area-inset-left\)\)/);
+  assert.match(html, /--page-right:max\(16px,env\(safe-area-inset-right\)\)/);
+  assert.match(html, /\.wrap\{[^}]*var\(--page-right\)[^}]*var\(--page-left\)/);
   assert.match(html, /#bar\{[^}]*safe-area-inset-right[^}]*safe-area-inset-left/);
-  assert.match(html, /\.libbox\{[^}]*safe-area-inset-right[^}]*safe-area-inset-left/);
+  assert.match(html, /\.libbox\{[^}]*var\(--page-right\)[^}]*var\(--page-left\)/);
   assert.match(html, /#modal\{[^}]*safe-area-inset-right[^}]*safe-area-inset-left/);
   assert.match(html, /\.manualday\{min-height:44px/);
   assert.match(html, /\.eddrag\{flex-basis:44px;height:44px/);

@@ -81,7 +81,8 @@ test('rejects unknown, personal, empty and conflicting references with an action
   ]) {
     const result = c.parseProgram(JSON.stringify(sampleProgram(patch)));
     assert.ok(result.err, JSON.stringify(patch));
-    assert.equal(result.path, 'days[0].exercises[0].exerciseId');
+    // A mistyped weight flag is rejected before identity matching (existing contract).
+    assert.equal(result.path, 'days[0].exercises[0].' + (patch.weighted === 'true' ? 'weighted' : 'exerciseId'));
   }
 });
 
@@ -196,6 +197,7 @@ test('followup copies keep identity and queued replacements receive the replacem
 
 test('reference repair opens the untouched imported fields rather than silently removing the failed identity', () => {
   const c = context(); c.S = { programs: {} };
+  c.programInputSizeError = require('../src/core/program-input.js').programInputSizeError;
   vm.runInContext(section('var pendingProgramImport=', 'function importUpdateTargetId('), c);
   const source = sampleProgram({ exerciseId: 'unknown', startWeight: 20 });
   const prepared = c.prepareProgramImport(JSON.stringify(source), 'json', 'Probe');
@@ -206,6 +208,22 @@ test('reference repair opens the untouched imported fields rather than silently 
   c.repairImportInEditor();
   assert.equal(opened.days[0].exercises[0].exerciseId, 'unknown');
   assert.equal(opened.days[0].exercises[0].startWeight, 20);
+});
+
+test('reference repair checks later days before exposing the editor and preserves the source', () => {
+  const c = context(); c.S = { programs: {} };
+  c.programInputSizeError = require('../src/core/program-input.js').programInputSizeError;
+  vm.runInContext(section('var pendingProgramImport=', 'function importUpdateTargetId('), c);
+  for (const exercises of [null, [null], [{ name: 'Unvollständig' }]]) {
+    const raw = sampleProgram({ exerciseId: 'unknown' });
+    raw.days.push({ key: 'B', weekday: 'Mittwoch', exercises });
+    const source = JSON.stringify(raw);
+    const prepared = c.prepareProgramImport(source, 'json');
+    assert.ok(prepared.error);
+    assert.equal(prepared.repair, null);
+    assert.equal(prepared.sourceText, source);
+    assert.equal(JSON.stringify(c.S), '{"programs":{}}');
+  }
 });
 
 test('owner restriction and storage failure preserve identified program drafts and report no success', () => {

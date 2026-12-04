@@ -42,6 +42,14 @@ var ANLEITUNG={
  days:"Ein Trainingstag pro Eintrag: {key (eindeutig), weekday (echter Wochentag), title, exercises}. OPTIONAL warmup und cooldown als Liste aus {name, seconds} – die App fuehrt sie vor bzw. nach dem Training als eigenen Ablauf. Die App zeigt immer Mo-So und markiert Trainings- und erledigte Tage.",
  exercises:"Pro Uebung: name + category. OPTIONAL: sets (eigene Satzanzahl), reps:[min,max] (eigener Wiederholungs- oder Sekundenbereich), en, cue, video, garmin, proxy, target, progressionMode und perSide:true bei Uebungen, die je Seite ausgefuehrt werden (z. B. Ausfallschritte) – die App zeigt dann 'je Seite' hinter den Wiederholungen an. Eigene sets/reps gelten in allen Wochen und ueberschreiben die Trainingsgruppe. Gewicht: weighted:true + increment + startWeight (+ bodyweight:true bei Zusatzgewicht). Zeit: unit:'seconds' und optional timerMode:'target' (stoppt am oberen Ziel automatisch) oder 'max' (laeuft bis zum manuellen Stopp)."
 };
+// Kurzes gültiges Austauschbeispiel, keine Trainingsempfehlung. Die vollständige
+// Lehrvorlage bleibt für Exporte und bestehende Hilfen kompatibel verfügbar.
+var MINIMAL_PROGRAM_TEMPLATE={
+ format:"trainings-block",version:2,name:"Mein Trainingsplan",
+ categories:{frei:{label:"Training",color:"sky",rest:90}},
+ weeks:[{n:1,phase:"aufbau",label:"Woche 1",sets:{frei:3}}],
+ days:[{key:"A",weekday:"Montag",exercises:[{name:"Meine Übung",category:"frei",sets:3,reps:[8,12],progressionMode:"none"}]}]
+};
 // Vollstaendiges, valides Beispiel – zeigt alle Faelle korrekt (Gewicht, Zusatzgewicht, Zeit, reine Reps, Deload, settings).
 var BLANK_TEMPLATE={
  _anleitung:ANLEITUNG,
@@ -105,6 +113,17 @@ function preparePersonalProgram(program,preserveKnown){
 function collectPersonalProgramDefinitions(program){
  var catalog=typeof S!=="undefined"&&S&&(S.personalExercises||(S.personalExercises={}))||{};
  (program.days||[]).forEach(function(day){(day.ex||[]).forEach(function(ex){var def=ex.exerciseDefinition;if(def&&!catalog[def.id])catalog[def.id]=cloneJSON(def);});});
+}
+function storeNewProgram(program,activate){
+ var id=program.id,previousActive=S.active,previousCatalog=S.personalExercises;
+ S.personalExercises=Object.assign({},previousCatalog);
+ S.programs[id]=program;S.store[id]=newStore(program);
+ collectPersonalProgramDefinitions(program);
+ if((!activate||setActive(id))&&flushSave()!==false)return true;
+ delete S.programs[id];delete S.store[id];
+ if(previousCatalog===undefined)delete S.personalExercises;else S.personalExercises=previousCatalog;
+ if(S.active!==previousActive){S.active=previousActive;alias(S);refreshPostWorkoutReplacements();renderView();renderBar();}
+ return false;
 }
 function newPersonalExerciseId(){var catalog=typeof S!=="undefined"&&S&&S.personalExercises||{},id;do{id="custom_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,10);}while(catalog[id]);return id;}
 var EXERCISE_REFERENCES={
@@ -187,7 +206,7 @@ function validTimedBlock(arr,label,dayKey){
  if(arr.length>8)return'Tag '+esc(dayKey)+': "'+label+'" darf höchstens 8 Einträge enthalten.';
  for(var i=0;i<arr.length;i++){
   var it=arr[i];
-  if(!plainObject(it)||typeof it.name!=="string"||!WUCD_SET[it.name])return'Tag '+esc(dayKey)+': "'+label+'" enthält bei Eintrag '+(i+1)+' eine unbekannte Übung.';
+  if(!plainObject(it)||typeof it.name!=="string"||!it.name.trim()||it.name.length>80)return'Tag '+esc(dayKey)+': "'+label+'" Eintrag '+(i+1)+' braucht einen Übungsnamen mit 1 bis 80 Zeichen.';
   if(!finiteNumber(it.seconds,15,180,true))return'Tag '+esc(dayKey)+': "'+label+'" Eintrag '+(i+1)+' braucht ganze Sekunden zwischen 15 und 180.';
  }
  return null;
@@ -195,6 +214,7 @@ function validTimedBlock(arr,label,dayKey){
 function parseProgram(text){
  var personalDefinitions=Object.create(null);
  var ext;try{ext=JSON.parse(text);}catch(e){return{err:"Kein gültiges JSON: "+e.message};}
+ try{
  if(!ext||ext.format!=="trainings-block")return{err:'Feld "format":"trainings-block" fehlt.'};
  if(ext.version!=null&&ext.version!==2)return{err:'Nicht unterstützte Programmversion „'+esc(ext.version)+'“. Erwartet wird Version 2.'};
  if(typeof ext.name!=="string"||!ext.name.trim())return{err:'"name" fehlt oder ist leer.'};
@@ -253,7 +273,7 @@ function parseProgram(text){
   var d=ext.days[i];if(!plainObject(d))return{err:'Tag '+(i+1)+' muss ein Objekt sein.'};
   if(typeof d.key!=="string"||! /^[A-Za-z0-9_-]{1,12}$/.test(d.key))return{err:'Tag '+(i+1)+': "key" fehlt oder enthält ungültige Zeichen.'};
   if(seenKeys[d.key])return{err:'Tag-"key" „'+esc(d.key)+'“ kommt doppelt vor.'};seenKeys[d.key]=1;
-  var weekday=String(d.weekday||"").trim().toLowerCase();if(!weekday||WD_MAP[weekday]==null)return{err:'Tag '+esc(d.key)+': "weekday" muss ein gültiger Wochentag sein.'};
+  var weekday=typeof d.weekday==="string"?d.weekday.trim().toLowerCase():"";if(!weekday||!Object.prototype.hasOwnProperty.call(WD_MAP,weekday))return{err:'Tag '+esc(d.key)+': "weekday" muss ein gültiger Wochentag als Text sein.',path:'days['+i+'].weekday'};
   if(String(d.weekday).length>LIMITS.maxLabelLen)return{err:'Tag '+esc(d.key)+': "weekday" ist zu lang.'};
   if(d.title!=null&&(typeof d.title!=="string"||d.title.length>60))return{err:'Tag '+esc(d.key)+': "title" darf höchstens 60 Zeichen haben.'};
   var timedErr=validTimedBlock(d.warmup,"warmup",d.key)||validTimedBlock(d.cooldown,"cooldown",d.key);if(timedErr)return{err:timedErr};
@@ -263,6 +283,8 @@ function parseProgram(text){
    var x=d.exercises[j],dayName=String(d.title||d.weekday||d.key).trim(),dayExtra=d.weekday&&String(d.weekday).trim()!==dayName?' ('+esc(d.weekday)+')':'',exerciseName=plainObject(x)&&typeof x.name==="string"&&x.name.trim()?'„'+esc(x.name.trim())+'“':'#'+(j+1),where='Trainingstag „'+esc(dayName)+'“'+dayExtra+', Übung '+exerciseName,path='days['+i+'].exercises['+j+']',exerciseError=function(message,field){return{err:where+': '+message,path:path+(field?'.'+field:'')};};
    if(!plainObject(x))return exerciseError("Der Eintrag muss ein Objekt sein.");
    if(typeof x.name!=="string"||!x.name.trim()||x.name.length>80)return exerciseError('"name" fehlt oder ist länger als 80 Zeichen.',"name");
+   if(x.weighted!==undefined&&typeof x.weighted!=="boolean")return exerciseError('"weighted" muss true oder false sein (ohne Anführungszeichen).',"weighted");
+   if(x.bodyweight!==undefined&&typeof x.bodyweight!=="boolean")return exerciseError('"bodyweight" muss true oder false sein (ohne Anführungszeichen).',"bodyweight");
    var referenceError=exerciseReferenceError(x,false);if(referenceError)return exerciseError(referenceError,"exerciseId");
    if(x.exerciseDefinition){var definitionKey=x.exerciseId,definitionJSON=JSON.stringify(x.exerciseDefinition);if(personalDefinitions[definitionKey]&&personalDefinitions[definitionKey]!==definitionJSON)return exerciseError("Diese persönliche Kennung hat mehrere unterschiedliche Definitionen.","exerciseId");personalDefinitions[definitionKey]=definitionJSON;}
    if(typeof x.category!=="string"||categoryKeys.indexOf(x.category)<0)return exerciseError('unbekannte "category" „'+esc(x.category)+'“.',"category");usedCategories[x.category]=1;
@@ -288,6 +310,7 @@ function parseProgram(text){
  var usedKeys=Object.keys(usedCategories);
  for(var uw=0;uw<ext.weeks.length;uw++)for(var uc=0;uc<usedKeys.length;uc++)if(ext.weeks[uw].sets[usedKeys[uc]]==null)return{err:'Woche '+ext.weeks[uw].n+': In "sets" fehlt die verwendete Kategorie „'+esc(usedKeys[uc])+'“.'};
  return{prog:importTranslate(ext)};
+ }catch(e){return{err:"Das Programm enthält einen ungültigen Wert. Prüfe die Datentypen anhand der Satzkraft-Vorlage."};}
 }
 function setActive(id){if(typeof localWriteBlocked==="function"&&localWriteBlocked())return false;
  if(!S.programs[id])return false;
@@ -297,7 +320,7 @@ function setActive(id){if(typeof localWriteBlocked==="function"&&localWriteBlock
  S.active=id;
  var st=S.store[id];if(!st){st=newStore(S.programs[id]);S.store[id]=st;}sanitizeStoredSetValues(S.programs[id],st.logs);
  if(!st.barw||typeof st.barw!=="object"||Array.isArray(st.barw))st.barw={};if(!st.notes||typeof st.notes!=="object"||Array.isArray(st.notes))st.notes={};st.pendingReplacements=sanitizePendingReplacements(st.pendingReplacements,id,S.programs[id]);st.removedEx=sanitizeRemovedExercises(st.removedEx,S.programs[id]);
- S.tg=st.tg;S.barw=st.barw;S.notes=st.notes;S.logs=st.logs;S.history=st.history;S.workout=st.workout;S.pendingReplacements=st.pendingReplacements;S.removedEx=st.removedEx;S.week=st.week;S.day=st.day;S.blockCelebrated=st.blockCelebrated===true;refreshPostWorkoutReplacements();
+ S.tg=st.tg;S.barw=st.barw;S.notes=st.notes;S.logs=st.logs;S.timeDrafts=st.timeDrafts||{};S.history=st.history;S.workout=st.workout;S.pendingReplacements=st.pendingReplacements;S.removedEx=st.removedEx;S.week=st.week;S.day=st.day;S.blockCelebrated=st.blockCelebrated===true;refreshPostWorkoutReplacements();
  var keys=dayKeys();if(keys.indexOf(S.day)<0)S.day=keys[0];
  if(S.week>PROG().weeks.length)S.week=PROG().weeks.length;if(S.week<1)S.week=1;
  save();renderView();renderBar();return true;

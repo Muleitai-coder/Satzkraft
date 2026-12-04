@@ -1,6 +1,6 @@
 // ---------- Ein schreibbares Fenster je lokalem Speicherbereich ----------
 function localWindowHasDraft(){
- return localWriterDirty||storageErrorShown||!!(typeof personalDraft!=="undefined"&&personalDraft)||(typeof editorHasUnsavedChanges==="function"&&editorHasUnsavedChanges())||!!document.querySelector('[data-time-draft="1"]');
+ return localWriterDirty||storageErrorShown||!!(typeof planSetupDirty!=="undefined"&&planSetupDirty)||(typeof personalExerciseHasChanges==="function"&&personalExerciseHasChanges())||(typeof editorHasUnsavedChanges==="function"&&editorHasUnsavedChanges());
 }
 function renderLocalWindowNotice(){
  var notice=document.getElementById("windowNotice");if(!notice)return;
@@ -24,7 +24,7 @@ function renderLocalWindowNotice(){
 function blockLocalWriter(reason){
  if(localWriterState===reason)return;
  localWriterState=reason;clearTimeout(saveT);saveT=null;
- cancelWorkoutPauseHold();cancelAllAutoRest();clearDonePrompt();releaseWakeLock();
+ cancelAllAutoRest();clearDonePrompt();releaseWakeLock();
  renderLocalWindowNotice();
 }
 function releaseLocalWriter(){
@@ -52,6 +52,7 @@ function requestLocalWriter(discardDraft){
      S=load();localWriterDirty=false;localWriterDraftSecured=false;storageErrorShown=false;localWriterState="owner";
      // Niemals den früher geladenen Stand oder Live-Timer des zweiten Fensters übernehmen.
      resetRestState();clearRestFocus();resetProgramEditorState();personalDraft=null;personalFormSourceId=null;exerciseLibraryView="";pendingProgramImport=null;importIssue=null;
+     if(localWriterInitialized&&typeof restorePlanSetupDraft==="function")restorePlanSetupDraft();
      ["lib","report","protocol","wucd"].forEach(function(id){document.getElementById(id).classList.remove("open");});
      document.getElementById("modal").style.display="none";unlockSurfaceScroll();
      renderView();renderBar();renderLocalWindowNotice();
@@ -96,7 +97,7 @@ document.getElementById("windowNotice").addEventListener("click",function(event)
   try{
    var backup=JSON.parse(backupJSON());
    if(localWindowHasDraft()){
-    var fields=Array.prototype.map.call(document.querySelectorAll('#app input, #lib input, #lib textarea, #lib select'),function(field){return{id:field.id,value:field.value,checked:field.checked,dataset:Object.assign({},field.dataset)};});
+    var fields=Array.prototype.map.call(document.querySelectorAll('#app input, #lib input, #lib textarea, #lib .choice-trigger'),function(field){return{id:field.id,value:field.value,checked:field.checked,dataset:Object.assign({},field.dataset)};});
     backup.windowDraft={format:"satzkraft-fenster-entwurf",version:1,program:editorDraft,personalExercise:typeof personalDraft!=="undefined"?personalDraft:null,fields:fields};
    }
    ok=downloadText("satzkraft-fenster-backup.json",JSON.stringify(backup,null,2));

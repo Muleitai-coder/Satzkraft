@@ -148,7 +148,8 @@ test('warnt beim Wiederholen nur vor betroffenen späteren Empfehlungen', () => 
   const withoutLater = repeatDialogContext();
   withoutLater.context.startWorkout();
   assert.equal(withoutLater.modalCalls.length, 1);
-  assert.match(withoutLater.modalCalls[0].message, /Alle eingetragenen Satzwerte/);
+  assert.match(withoutLater.modalCalls[0].message, /leere Satzfelder/);
+  assert.match(withoutLater.modalCalls[0].message, /In Aktivität bleibt das frühere Workout erhalten/);
   assert.doesNotMatch(withoutLater.modalCalls[0].message, /Empfehlungen der folgenden Wochen/);
 
   const sameDay = repeatDialogContext({
@@ -164,6 +165,27 @@ test('warnt beim Wiederholen nur vor betroffenen späteren Empfehlungen', () => 
   });
   unrelated.context.startWorkout();
   assert.doesNotMatch(unrelated.modalCalls[0].message, /Empfehlungen der folgenden Wochen/);
+});
+
+test('eine ausstehende Startbestätigung bleibt an die gewählte freie Einheit gebunden', () => {
+  const { context, modalCalls } = repeatDialogContext();
+  context.S.week = 2;
+  context.S.history = [];
+  context.skippedBeforeSelection = () => [{ week: 1, day: { key: 'A' }, openSets: 1 }];
+  const starts = [];
+  context.beginWorkout = mode => starts.push(mode);
+  context.startWorkout();
+  const confirm = modalCalls[0].actions.find(action => action.label === 'Trotzdem starten').action;
+  context.S.week = 1;
+  confirm();
+  assert.deepEqual(starts, []);
+
+  context.S.week = 2;
+  context.S.workout = { week: 1, day: 'A', running: true };
+  confirm();
+  context.startWorkout();
+  assert.deepEqual(starts, []);
+  assert.equal(modalCalls.length, 1);
 });
 
 test('behandelt eingefrorene Einheiten in Dialog und Startleiste als wiederholbar', () => {
@@ -429,6 +451,7 @@ test('stellt Scroll-Anker auch nach zwei schnellen Kartenersetzungen wieder her'
   const context = appContext({
     cardViewportAnchorState: null,
     cardViewportAnchorVersion: 0,
+    restoreTimeDrafts() {},
     document: {
       documentElement: root,
       body,

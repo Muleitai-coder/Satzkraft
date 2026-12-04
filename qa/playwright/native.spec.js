@@ -33,20 +33,27 @@ test('NATIVE-01: iPhone package – touch, storage, canceled sharing, recovery a
       shareCount++;
       return new Promise((resolve,reject)=>{finishShare=ok=>ok?resolve({activityType:'saveToFiles'}):reject(new Error('Share canceled'));});
     }
+    if(plugin==='App'&&method==='getLaunchUrl')return{url:'satzkraft://training'};
     return{};
   });
   await context.addInitScript(()=>{
     window.CapacitorCustomPlatform={name:'ios'};
-    const methods={SystemBars:['setStyle'],Preferences:['configure','get','set'],Filesystem:['writeFile','rmdir'],Share:['share'],Keyboard:['setStyle','setAccessoryBarVisible','addListener','removeListener'],App:['addListener','removeListener']};
+    const methods={SystemBars:['setStyle'],Preferences:['configure','get','set'],Filesystem:['writeFile','rmdir'],Share:['share'],Keyboard:['setStyle','setAccessoryBarVisible','addListener','removeListener'],App:['addListener','removeListener','getLaunchUrl']};
+    window.qaAppListeners={};
     window.Capacitor={
       PluginHeaders:Object.entries(methods).map(([name,entries])=>({name,methods:entries.map(name=>({name,rtype:name==='addListener'?'callback':'promise'}))})),
       nativePromise:(plugin,method,options)=>window.qaNative(plugin,method,options),
-      nativeCallback:()=> 'test-listener'
+      nativeCallback:(plugin,method,options,callback)=>{
+        if(plugin==='App'&&method==='addListener')window.qaAppListeners[options.eventName]=callback;
+        return 'test-listener';
+      }
     };
     localStorage.setItem('cali-plan-v3','browser-only-data');
   });
   await page.goto(origin);
   await expect.poll(()=>page.evaluate(()=>typeof localWriterState==='undefined'?'pending':localWriterState)).toBe('owner');
+  await expect(page.locator('#welcome-title')).toBeVisible();
+  await page.getByRole('button',{name:'Erst einmal ansehen',exact:true}).tap();
   await expect(page.locator('#startw')).toBeVisible();
   await page.locator('#startw').tap();
   const reps=page.locator('input[id^="rep-"]').first();
@@ -79,6 +86,12 @@ test('NATIVE-01: iPhone package – touch, storage, canceled sharing, recovery a
   await expect.poll(()=>page.evaluate(()=>readBackupMeta().lastAt)).toBeGreaterThan(0);
   await expect.poll(()=>files.size).toBe(0);
   await page.getByRole('button',{name:'Fertig',exact:true}).tap();
+  // A warm widget tap only changes the visible surface, preserving the stored plan.
+  const beforeWidget=await page.evaluate(()=>({active:S.active,week:S.week,day:S.day,workout:S.workout}));
+  await page.locator('#libbtn').tap();
+  await page.evaluate(()=>window.qaAppListeners.appUrlOpen({url:'satzkraft://training'}));
+  await expect(page.locator('#lib')).not.toHaveClass(/open/);
+  expect(await page.evaluate(()=>({active:S.active,week:S.week,day:S.day,workout:S.workout}))).toEqual(beforeWidget);
   // Inject a native disk failure, then recover through the real error overlay.
   failWrites=true;
   await page.evaluate(()=>SatzkraftNative.storage.setItem('training-theme-v1','dark'));

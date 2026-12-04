@@ -3,7 +3,7 @@ const path=require('node:path');
 const {expect}=require('@playwright/test');
 const APP_STATE_KEY = 'cali-plan-v3';
 const THEME_KEY = 'training-theme-v1';
-const REDESIGN_NOTICE_KEY = 'satzkraft-design-update-v1';
+const REDESIGN_NOTICE_KEY = 'satzkraft-berlin-neon-uebernahme-v1';
 const BACKUP_META_KEY = 'satzkraft-backup-meta-v1';
 const REPORT_BACKUP = JSON.parse(
   fs.readFileSync(
@@ -55,7 +55,8 @@ async function openWithPersistedState(page, state, options = {}) {
       if (sessionStorage.getItem(seedMarker)) return;
       localStorage.clear();
       localStorage.setItem(themeKey, seededTheme);
-      if (!showUpdateNotice) localStorage.setItem(noticeKey, '1');
+      if (showUpdateNotice) localStorage.setItem('satzkraft-design-update-v1', '1');
+      else localStorage.setItem(noticeKey, '1');
       if (!showBackupReminder)
         localStorage.setItem(
           backupKey,

@@ -11,12 +11,14 @@ document.addEventListener("visibilitychange",function(){
  if(!localWriteBlocked()&&document.visibilityState==="visible"&&S.workout&&S.workout.running)requestWakeLock();
 });
 function askNotifyPermission(){try{if(window.Notification&&Notification.permission==="default")Notification.requestPermission();}catch(e){}}
-function notifyRestDone(){
+function notifyRestDone(exerciseName){
  try{
   if(document.visibilityState==="visible")return;
   if(!window.Notification||Notification.permission!=="granted"||!navigator.serviceWorker)return;
-  navigator.serviceWorker.ready.then(function(reg){
-   reg.showNotification("Pause beendet",{body:(restExerciseName?restExerciseName+" – ":"")+"nächster Satz",tag:"rest-timer",vibrate:[400,150,400,150,700]});
+  var name=exerciseName==null?restExerciseName:exerciseName,revision=restRevision,program=S.active,workout=S.workout;
+  return navigator.serviceWorker.ready.then(function(reg){
+   if(document.visibilityState==="visible"||Notification.permission!=="granted"||localWriteBlocked()||backupRestorePending||S.active!==program||S.workout!==workout||!workout||!workout.running||restRevision!==revision)return;
+   return reg.showNotification("Pause beendet",{body:(name?name+" – ":"")+"nächster Satz",tag:"rest-timer",vibrate:[400,150,400,150,700]});
   }).catch(function(){});
  }catch(e){}
 }

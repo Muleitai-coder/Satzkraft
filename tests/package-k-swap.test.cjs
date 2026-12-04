@@ -330,12 +330,13 @@ test('shows the original and replacement names in the detailed training protocol
     fmtSeconds: seconds => `${seconds} Sek`
   });
   const protocol = context.reportDetailedProtocol(program, {
-    '1|A|bench': { sets: [{ reps: '10', weight: '100' }], swap: 'Brustpresse' }
+    '1|A|bench': { sets: [{ reps: '10', weight: '100.5' }], swap: 'Brustpresse' }
   }, [{ week: 1, day: 'A', start: 1, dur: 600, complete: true }]);
 
   assert.match(protocol, /Bankdrücken<\/span>.*→.*<b>Brustpresse<\/b>/);
   assert.match(protocol, /Getauscht/);
-  assert.match(protocol, /10×100/);
+  assert.match(protocol, /data-label="Sätze">10 × 100,5 kg<\/td>/);
+  assert.match(protocol, /data-label="Volumen">1\.005 kg<\/td>/);
 });
 
 test('applies an accepted post-workout swap at the next open week without changing its protocol', () => {

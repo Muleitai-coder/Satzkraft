@@ -54,9 +54,12 @@ test('does not purge during a reset or discard answers after a storage failure',
   assert.equal(failed.storage.has('satzkraft-coach-prefs'), true);
 });
 test('keeps the external AI prompt as local JSON text without fetching an API', () => {
-  const context = { BLANK_TEMPLATE: { format: 'trainings-block', version: 2 }, JSON };
+  const context = {
+    MINIMAL_PROGRAM_TEMPLATE: { format: 'trainings-block', version: 2 },
+    LIMITS: { maxDays: 7, maxWeeks: 16, maxExPerDay: 12, maxSets: 10, maxNameLen: 30 }, JSON
+  };
   vm.createContext(context);
-  const source = between('function externalAiPrompt(wish)', 'function confirmReset()');
+  const source = between('function externalAiFormatGuide()', 'function confirmReset()');
   vm.runInContext(source, context);
   assert.match(context.externalAiPrompt('3 Tage mit Kurzhanteln'), /3 Tage mit Kurzhanteln/);
   assert.match(context.externalAiPrompt('3 Tage'), /trainings-block/);
@@ -91,5 +94,10 @@ test('parses all inline scripts and keeps schema and format compatibility', () =
   assert.match(html, /var KEY="cali-plan-v3"/);
   assert.match(html, /program\.source!=="coach"/);
   assert.match(html, /if\(oldProg\.source\)p\.source=oldProg\.source/);
-  assert.match(html, /function initializeWritableApp\(\)\{[\s\S]*removeLegacyCoachAnswers\(\);\s*renderView\(\);renderBar\(\)/);
+  const startup = between('function initializeWritableApp()', '// ---------- Einmaliger Hinweis');
+  const cleanup = startup.indexOf('removeLegacyCoachAnswers();');
+  const restore = startup.indexOf('restorePlanSetupDraft();');
+  const render = startup.indexOf('renderView();renderBar();');
+  assert.ok(cleanup >= 0 && restore > cleanup && render > restore,
+    'Legacy cleanup and setup draft restoration must finish before the initial render');
 });

@@ -1,9 +1,9 @@
 # Satzkraft – aktives Produkt- und Architekturbriefing
 
-- Stand: 29.10.2026
-- GitHub-Stand: v0.38.0 auf `main` hochgeladen (App-Commit `04f120c`)
-- Bestätigter Live-Stand: v0.38.0 unter https://satzkraft.netlify.app/; Seitentitel, normale Trainingsansicht trotz früher aktivem Testmodus und Einstellungen ohne Admin-/Testeintrag am 22.10.2026 geprüft
-- Arbeitsstand: v0.39.0 (modulare Quellbereiche, geschützte Datenrettung und verlässliche Backupverträge; Testbereich entfernt, externe Handy-Checkliste und separate iPhone-Browsersimulation; API-Coach entfernt; Fensterschutz; Zeit mit Gewicht korrekt; optionale Übungszuordnungen; historische Erfassung; persönliche Übungen und Details)
+- Stand: 04.12.2026
+- Webversion v0.41.0 · Berlin Neon auf `main` für https://satzkraft.netlify.app/.
+- Beim Wechsel von v0.39.0 bleiben Herkunft der Web-App, Speicherschlüssel und Schema 5 erhalten. Die Übernahmemeldung nennt den lokal gefundenen aktiven Plan, Woche und vorhandene Workouts und Sätze. Die laufende Einheit hat Vorrang.
+- Die Weboberfläche gliedert sich in Training, Pläne und Aktivität. Workouts sind nach Zeitraum und Plan filterbar und lassen sich als PDF exportieren.
 
 Dieses Dokument ist die kurze, verbindliche Quelle für den aktuellen Stand. Die vollständige frühere Spezifikations- und Entscheidungshistorie liegt unter [`docs/historie/BRIEFING-CODEX-BIS-v0.32.0.md`](docs/historie/BRIEFING-CODEX-BIS-v0.32.0.md) und ist nicht mehr normativ.
 

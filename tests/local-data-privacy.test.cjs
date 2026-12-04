@@ -9,9 +9,12 @@ const APP_KEYS = [
   'cali-plan-v3',
   'cali-plan-v2',
   'training-theme-v1',
+  'satzkraft-first-run-v1',
+  'satzkraft-plan-setup-v1',
   'satzkraft-training-view-v1',
   'satzkraft-backup-meta-v1',
   'satzkraft-storage-persist-v1',
+  'satzkraft-berlin-neon-uebernahme-v1',
   'satzkraft-design-update-v1',
   'satzkraft-coach-prefs',
   'satzkraft-coach-reset-v1',
@@ -22,7 +25,7 @@ const APP_KEYS = [
 
 function privacyContext({ failGetKey = '', failRemoveKey = '' } = {}) {
   const start = html.indexOf('function localAppStorageKeys()');
-  const end = html.indexOf('function showSettings()', start);
+  const end = html.indexOf('function showSettings(', start);
   assert.ok(start >= 0 && end > start, 'Datenschutz-Funktionen wurden nicht gefunden');
 
   const storage = new Map(APP_KEYS.map(key => [key, `value:${key}`]));
@@ -42,7 +45,7 @@ function privacyContext({ failGetKey = '', failRemoveKey = '' } = {}) {
     THEME_KEY: 'training-theme-v1',
     BACKUP_META_KEY: 'satzkraft-backup-meta-v1',
     PERSIST_REQUEST_KEY: 'satzkraft-storage-persist-v1',
-    REDESIGN_NOTICE_KEY: 'satzkraft-design-update-v1',
+    REDESIGN_NOTICE_KEY: 'satzkraft-berlin-neon-uebernahme-v1',
     COACH_PREFS_KEY: 'satzkraft-coach-prefs',
     RESET_GENERATION_KEY: 'satzkraft-reset-v1',
     localResetGeneration: 'old-generation',
@@ -223,8 +226,8 @@ test('schreibt Hauptdaten und Backup-Metadaten nicht nach einem Reset während d
 });
 
 test('prüft einen bereits geöffneten Backup-Restore unmittelbar vor dem Schreiben erneut', () => {
-  const start = html.indexOf('function confirmBackupRestore(raw)');
-  const end = html.indexOf('function importBackup(text)', start);
+  const start = html.indexOf('function confirmBackupRestore(');
+  const end = html.indexOf('function importBackup(', start);
   let blocked = false;
   let dialog = null;
   let downloads = 0;
@@ -292,14 +295,13 @@ test('prüft einen bereits geöffneten Backup-Restore unmittelbar vor dem Schrei
   assert.equal(dialog.title, 'Wiederherstellung fehlgeschlagen');
 });
 
-test('macht Datenfluss und sichere Löschwege in den Einstellungen sichtbar', () => {
-  assert.match(html, /data-settings-privacy="1"/);
+test('hält Einstellungen knapp und bewahrt Sicherung sowie sichere Löschwege', () => {
+  assert.doesNotMatch(html, /data-settings-privacy|Datenfluss verständlich erklärt/);
   assert.doesNotMatch(html, /data-settings-clear-coach="1"/);
   assert.match(html, /data-settings-clear-all="1"/);
-  assert.match(html, /Programme, Satzwerte, Notizen, Verläufe und Einstellungen/);
-  assert.match(html, /Satzkraft sendet keine Trainingswünsche oder Trainingsdaten an eine KI-API/);
-  assert.match(html, /Bei „ChatGPT &amp; Co\.“ sowie beim Kopieren oder Teilen/);
-  assert.match(html, /keine Werbe-, Tracking- oder Analysedienste/);
+  assert.match(html, /Programme und Trainingsdaten bleiben auf diesem Gerät/);
+  assert.match(html, /keine automatische Synchronisierung/);
+  assert.match(html, /Inhalte für eine externe KI teilst du selbst/);
   assert.match(html, /Backup herunterladen/);
   assert.match(html, /Backup gespeichert\?/);
   assert.match(html, /Backup geprüft – Daten löschen/);

@@ -9,6 +9,7 @@ const copy = value => JSON.parse(JSON.stringify(value));
 function section(a, b) { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return html.slice(i,j); }
 function context() {
  const c = legacyContext(true);
+ vm.runInContext(fs.readFileSync(new URL('../src/app/activity-history.js', `file://${__filename}`),'utf8'),c);
  Object.assign(c, { DATA_SCHEMA_VERSION:5, cloneJSON:copy, S:{personalExercises:{}, programs:{}, store:{}, active:'sample', week:1, day:'A', logs:{}},
  normalizeSwapName:name=>String(name||'').trim(), normalizeSwapWeight:weight=>weight||'', normalizeSwapDecision:()=>'',
  exerciseLogKey:ex=>`${c.S.week}|${c.S.day}|${ex.id}`, localWriteBlocked:()=>false, programWriteLocked:()=>false, flushSave:()=>true,
@@ -20,6 +21,7 @@ function context() {
  vm.runInContext(section('function findExerciseLibraryEntry(', 'function canonicalExerciseName('), c);
  vm.runInContext(section('function exerciseLibraryTypeSignature(', 'function exerciseSwapSuggestions('), c);
  vm.runInContext(section('function snapshotPerformedExercise(', 'function exerciseHasEnteredData('), c);
+ vm.runInContext(section('function fmtKg(', 'function calculatePlateLoad('),c);
  vm.runInContext(section('function reportFinite(', 'function reportNumber('), c);
  vm.runInContext(section('function reportDetailedProtocol(', 'function buildReport('), c);
  vm.runInContext(section('function exerciseDetailRows(', 'function renderExerciseDetail('), c);
@@ -54,8 +56,8 @@ for(const recorded of [false,true])test(`weighted Step Ups keeps its saved week-
  c.S.week=5;
  const before=JSON.stringify(c.S);
  c.showHistory(ex);
- assert.equal(c.libraryOpened,undefined);assert.equal(c.opened.title,'Verlauf · Step Ups');
- assert.match(c.opened.body,/W3/);assert.match(c.opened.body,/15×12\.5 · 15×12\.5 · 15×12\.5/);
+ assert.equal(c.libraryOpened,undefined);assert.equal(c.opened.title,'Step Ups');
+ assert.match(c.opened.body,/W3/);assert.match(c.opened.body,/15×12,5 · 15×12,5 · 15×12,5/);
  c.openWorkoutExerciseDetail(ex);
  assert.equal(c.libraryOpened,true);assert.equal(c.detail.entry.de,'Step Ups');
  assert.equal(c.detail.entry.typ,'gewicht');assert.equal(c.detail.entry.einseitig,true);
@@ -79,7 +81,7 @@ test('a compatible registered exercise opens program details with its identity',
 test('replacement history never shows original sets under the replacement name',()=>{
  const c=workoutDetailContext(),ex=position();c.S.programs.sample={days:[{key:'A',ex:[ex]}],weeks:[{},{}]};
  c.S.logs={'1|A|A_0':{sets:[{reps:'5',weight:'40'}]},'2|A|A_0':{swap:'Andere Bank',sets:[{reps:'8',weight:'18'}]}};c.S.week=2;
- c.showHistory(ex);assert.equal(c.opened.title,'Verlauf · Andere Bank');assert.match(c.opened.body,/8×18/);assert.doesNotMatch(c.opened.body,/5×40/);
+ c.showHistory(ex);assert.equal(c.opened.title,'Andere Bank');assert.match(c.opened.body,/8×18/);assert.doesNotMatch(c.opened.body,/5×40/);
  c.openWorkoutExerciseDetail(ex);assert.equal(c.detail.entry.de,'Andere Bank');assert.equal(c.detail.rows.length,1);
 });
 

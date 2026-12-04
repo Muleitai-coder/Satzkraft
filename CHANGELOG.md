@@ -6,6 +6,14 @@ In dieser Datei werden alle nutzerrelevanten Änderungen an Satzkraft dokumentie
 
 ## [Unreleased]
 
+## [0.41.0] – 2026-12-04 · Berlin Neon
+
+- Die bestehende Webadresse öffnet Berlin Neon mit den Bereichen Training, Pläne und Aktivität.
+- Beim Wechsel lädt die App im bisherigen Browserprofil den aktiven Plan samt Trainingswerten. Die einmalige Meldung nennt den gefundenen Plan, die Woche und erfasste Workouts und Sätze.
+- Die Gesamtbilanz zeigt Workouts, bewegtes Gewicht und Sätze. Die Workoutliste lässt sich nach Woche, Monat, Jahr und Trainingsplan filtern und als detailliertes PDF exportieren.
+- Im Programmeditor und in den Aktivitätsfiltern verwenden Auswahlfelder denselben Baustein.
+
+
 ### Hinzugefügt
 
 - Auswertung und Trainingsprotokoll erzeugen eine echte, durchsuchbare PDF lokal auf dem Gerät. Die Datei lässt sich herunterladen oder über das Teilen-Menü sichern; PDF-Erstellung funktioniert auch ohne Browser-Druckdialog und offline.

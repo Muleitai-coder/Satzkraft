@@ -1,0 +1,12 @@
+{
+  "format": "trainings-block",
+  "version": 2,
+  "name": "Mein Trainingsplan",
+  "categories": { "frei": { "label": "Training", "color": "sky", "rest": 90 } },
+  "weeks": [{ "n": 1, "phase": "aufbau", "label": "Woche 1", "sets": { "frei": 3 } }],
+  "days": [{
+    "key": "A",
+    "weekday": "Montag",
+    "exercises": [{ "name": "Meine Übung", "category": "frei", "sets": 3, "reps": [8, 12], "progressionMode": "none" }]
+  }]
+}

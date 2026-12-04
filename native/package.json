@@ -1,6 +1,6 @@
 {
   "name": "satzkraft-iphone",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -23,7 +23,7 @@
     "@capacitor/share": "8.0.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.5.3",
+    "@capacitor/cli": "8.6.0",
     "acorn": "8.15.0",
     "acorn-walk": "8.3.4",
     "esbuild": "0.28.2"

@@ -7,19 +7,27 @@ var EDITOR_INFO={
  phase:{t:"Wie soll trainiert werden?",m:"Aufbau: normal trainieren und Gewichte schrittweise steigern. Intensiv: schwerer, meist weniger Wiederholungen – für spätere Wochen im Block. Erholungswoche: bewusst leichter (etwa 60 % Gewicht, weniger Sätze), damit der Körper den Fortschritt verarbeitet. Üblich sind 2–3 Aufbauwochen, dann 1 Erholungswoche."},
  vorgabe:{t:"Eigene Vorgabe",m:"Normalerweise bekommt die Übung Sätze und Wiederholungen von ihrer Trainingsgruppe und der jeweiligen Woche. Mit einer eigenen Vorgabe legst du beides nur für diese Übung fest – gleich in allen Wochen."},
  gewicht:{t:"Startgewicht & Steigerung",m:"Startgewicht: damit beginnt Woche 1 – lieber zu leicht als zu schwer. Steigerung: um so viele kg erhöht die App, wenn du alle Sätze am oberen Wiederholungsende schaffst. Üblich: 2,5 kg bei Langhanteln, 1–2 kg bei Kurzhanteln."},
- wucd:{t:"Warm-up & Cool-down",m:"Optionale geführte Timer vor und nach dem Training – rein zeitbasiert, nichts einzutragen. Die Übungen stammen aus einer festen Liste, damit die Timer-Ansicht sie kennt."}
+ wucd:{t:"Warm-up & Cool-down",m:"Optionale geführte Timer vor und nach dem Training. Gib eigene Übungsnamen ein oder nutze einen Vorschlag. Je Eintrag sind 15 bis 180 Sekunden möglich, je Block höchstens 8 Einträge."}
 };
 var EDITOR_WEEKDAYS=WD_CANON.slice();
+var editorRenderedValues=new WeakMap();
 function cloneJSON(v){return JSON.parse(JSON.stringify(v));}
-function editorPushUndo(label){
+function editorFieldSelector(field){
+ var data=Array.from(field.attributes).filter(function(a){return a.name.startsWith("data-ed-");});
+ return field.tagName+data.map(function(a){return '['+a.name+'="'+CSS.escape(a.value)+'"]';}).join("");
+}
+function editorPushUndo(label,fieldSelector){
  if(!editorDraft)return;
- editorUndoStack.push({label:label||"Änderung",draft:cloneJSON(editorDraft),view:editorView,day:editorDayIndex,week:editorWeekIndex,exercise:editorExerciseIndex});
+ editorUndoStack.push({label:label||"Änderung",draft:cloneJSON(editorDraft),view:editorView,day:editorDayIndex,week:editorWeekIndex,exercise:editorExerciseIndex,fieldSelector:fieldSelector});
  if(editorUndoStack.length>30)editorUndoStack.shift();
  var button=document.getElementById("editorundo");if(button)button.disabled=false;
 }
 function editorUndo(){
  var snap=editorUndoStack.pop();if(!snap)return;
  editorDraft=snap.draft;editorView=snap.view;editorDayIndex=snap.day;editorWeekIndex=snap.week;editorExerciseIndex=snap.exercise;editorUndoField=null;renderProgramEditor();
+ var root=document.getElementById("lib"),preferred=snap.fieldSelector;
+ if(!preferred||!root.querySelector(preferred))preferred='#editorundo:not(:disabled),[role="tab"][aria-selected="true"]';
+ focusSurface(root,preferred);
 }
 function editorNextCategoryKey(categories){
  var n=1,key="kategorie";
@@ -37,10 +45,9 @@ function editorCategoryInUse(draft,key){
 }
 function editorRenumberWeeks(draft){draft.weeks.forEach(function(w,i){w.n=i+1;});return draft;}
 function editorWeekdayOptions(days,currentIndex){
- var used=Object.create(null),current=days[currentIndex]&&days[currentIndex].weekday,h="";
+ var used=Object.create(null);
  days.forEach(function(day,di){if(di!==currentIndex)used[day.weekday]=1;});
- EDITOR_WEEKDAYS.forEach(function(wd){h+='<option value="'+attr(wd)+'"'+(wd===current?' selected':'')+(used[wd]?' disabled':'')+'>'+esc(wd)+(used[wd]?' · bereits belegt':'')+'</option>';});
- return h;
+ return EDITOR_WEEKDAYS.map(function(day){return {value:day,label:used[day]?'Mit '+day+' tauschen':day};});
 }
 function editorBuildRefMap(draft){
  var map=Object.create(null);if(!draft||!Array.isArray(draft.days))return map;
@@ -90,19 +97,24 @@ function timelineProgramFromEdit(oldProg,newProg,draft,oldStore){
 }
 function migrateReplaceStore(oldProg,oldStore,newProg,refMap){
  var migrated=JSON.parse(JSON.stringify(oldStore||newStore(newProg))),days=(newProg.days||[]).map(function(day){return day.key;}),norm=function(value){return typeof value==="string"?value.replace(/\s+/g," ").trim().slice(0,80):"";};migrated.workout=null;migrated.week=Math.max(1,Math.min(newProg.weeks.length,Number(migrated.week)||1));if(days.indexOf(migrated.day)<0)migrated.day=days[0];if(!Array.isArray(migrated.pendingReplacements))migrated.pendingReplacements=[];
+ if(oldProg&&oldProg.id&&typeof S!=="undefined"&&S.programs){
+  var previousPrograms=Object.assign({},S.programs);previousPrograms[oldProg.id]=oldProg;
+  activityFreezePlan(previousPrograms,oldProg.id,migrated);
+ }
  (newProg.days||[]).forEach(function(day){(day.ex||[]).forEach(function(ex){if(!ex.prevId||!ex.fromWeek)return;var oldKey=ex.fromWeek+"|"+day.key+"|"+ex.prevId,newKey=ex.fromWeek+"|"+day.key+"|"+ex.id,cell=migrated.logs&&migrated.logs[oldKey];if(!cell||norm(cell.swap)!==norm(ex.name))return;var regular=JSON.parse(JSON.stringify(cell));delete regular.swap;delete regular.swapWeight;delete regular.swapDecision;migrated.logs[newKey]=regular;delete migrated.logs[oldKey];});});
  return migrated;
 }
-function openProgramEditor(id){
+function openProgramEditor(id,returnView){
  if(programWriteLocked()){showProgramWriteLocked();return;}
  var p=S.programs[id];if(!p||p.archived===true)return;
  loadExerciseLibraryForEditor();
- editorSourceId=id;editorUnsavedDraft=false;editorReturnView="library";var exported=cloneJSON(exportTranslate(p)),editWeek=currentTrainingWeekFor(p,S.store[id]||newStore(p));editorDraft=exported;delete editorDraft._anleitung;
+ editorSourceId=id;editorUnsavedDraft=false;editorReturnView=returnView||"library";var exported=cloneJSON(exportTranslate(p)),editWeek=currentTrainingWeekFor(p,S.store[id]||newStore(p));editorDraft=exported;delete editorDraft._anleitung;
  editorDraft.days.forEach(function(draftDay,di){var internalDay=p.days[di];if(!internalDay)return;var sourceExercises=draftDay.exercises||[];draftDay.exercises=dayExercisesFor(internalDay,editWeek,{}).map(function(internalEx){var sourceIndex=internalDay.ex.indexOf(internalEx),draftEx=cloneJSON(sourceExercises[sourceIndex]);delete draftEx.fromWeek;delete draftEx.untilWeek;delete draftEx.prevId;draftEx._ref=internalEx.id;return draftEx;});});
  editorDraft.days.forEach(function(day){day.exercises.forEach(function(ex){if(ex.exerciseId!==undefined)ex._referenceName=ex.name;});});
  editorInitialJSON=JSON.stringify(editorDraft);
  editorView="training";editorDayIndex=0;editorWeekIndex=0;editorExerciseIndex=null;editorUndoStack=[];editorUndoField=null;editorDragState=null;editorOpenSections={};editorPendingReplacementRefs={};editorRenameChoices={};
  renderProgramEditor();
+ focusSurface(document.getElementById("lib"),"#editorback");
 }
 function openProgramDraft(draft,returnView,source){
  loadExerciseLibraryForEditor();
@@ -110,19 +122,35 @@ function openProgramDraft(draft,returnView,source){
  editorDraft.days.forEach(function(day){day.exercises.forEach(function(ex){if(ex.exerciseId!==undefined)ex._referenceName=ex.name;});});
  editorInitialJSON=JSON.stringify(editorDraft);editorView="training";editorDayIndex=0;editorWeekIndex=0;editorExerciseIndex=null;editorUndoStack=[];editorUndoField=null;editorDragState=null;editorOpenSections={};editorPendingReplacementRefs={};editorRenameChoices={};
  renderProgramEditor();
+ focusSurface(document.getElementById("lib"),"#editorback");
 }
-function editorOption(value,label,current){return'<option value="'+attr(value)+'"'+(value===current?' selected':'')+'>'+esc(label)+'</option>';}
-function editorInfoButton(key,label){return'<button type="button" class="infoterm" data-info="'+attr(key)+'" aria-label="Erklärung: '+attr(label)+'">'+esc(label)+'</button>';}
-function editorLabel(label,info){return'<span class="edlabel">'+(info?editorInfoButton(info,label):'<span>'+esc(label)+'</span>')+'</span>';}
+function editorInfoButton(key,label,caption){return '<button type="button" class="infoterm" data-info="'+attr(key)+'" aria-label="Erklärung: '+attr(label)+'">'+esc(caption||label)+'</button>';}
+function editorLabel(label){return '<span class="edlabel">'+esc(label)+'</span>';}
+function editorHelpLabel(label,key,id){
+ return '<div class="edlabel"><label for="'+attr(id)+'">'+esc(label)+'</label>'+editorInfoButton(key,label,"?")+'</div>';
+}
+function editorChoice(field){
+ var label=field.help?editorHelpLabel(field.label,field.help,field.id):'<label class="edlabel" for="'+attr(field.id)+'">'+esc(field.label)+'</label>';
+ return '<div class="edfield'+(field.wide?' wide':'')+'">'+label+choiceFieldHtml(field)+(field.note?'<small>'+esc(field.note)+'</small>':'')+'</div>';
+}
 function editorSectionAttrs(key){return' data-ed-section="'+attr(key)+'"'+(editorOpenSections[key]?' open':'');}
 function editorInput(label,value,data,opts){
  opts=opts||{};
- var cls='edfield'+(opts.wide?' wide':'');
- if(opts.area)return'<label class="'+cls+'">'+editorLabel(label,opts.info)+'<textarea '+data+(opts.max?' maxlength="'+opts.max+'"':'')+'>'+esc(value)+'</textarea></label>';
- return'<label class="'+cls+'">'+editorLabel(label,opts.info)+'<input type="'+(opts.type||'text')+'" value="'+attr(value)+'" '+data+(opts.min!=null?' min="'+opts.min+'"':'')+(opts.max!=null?' max="'+opts.max+'"':'')+(opts.step?' step="'+opts.step+'"':'')+'></label>';
+ var cls='edfield'+(opts.wide?' wide':''),tag=opts.info?'div':'label';
+ var h='<'+tag+' class="'+cls+'">'+(opts.info?editorHelpLabel(label,opts.info,opts.id):editorLabel(label));
+ if(opts.id)data+=' id="'+attr(opts.id)+'"';
+ if(opts.area)return h+'<textarea '+data+(opts.max?' maxlength="'+opts.max+'"':'')+'>'+esc(value)+'</textarea></'+tag+'>';
+ return h+'<input type="'+(opts.type||'text')+'" value="'+attr(value)+'" '+data+(opts.min!=null?' min="'+opts.min+'"':'')+(opts.max!=null?' max="'+opts.max+'"':'')+(opts.step?' step="'+opts.step+'"':'')+'></'+tag+'>';
+}
+function editorSuggestionInput(id,listId,label,value,attributes){
+ return '<div class="choice-suggestions"><input type="text" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false"'+
+  ' id="'+attr(id)+'" aria-label="'+attr(label)+'" aria-controls="'+attr(listId)+'" value="'+attr(value)+'" '+attributes+'>'+
+  choiceListHtml(listId,label+' – Vorschläge','')+'</div>';
 }
 function editorExerciseNameInput(ex,dayIndex,exerciseIndex){
- return'<label class="edfield wide">'+editorLabel("Übungsname")+'<input type="text" value="'+attr(ex.name)+'" data-ed-day="'+dayIndex+'" data-ed-ex="'+exerciseIndex+'" data-ed-field="name" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-haspopup="listbox" aria-controls="exerciseautocomplete-'+dayIndex+'-'+exerciseIndex+'"><div class="edautocomplete" id="exerciseautocomplete-'+dayIndex+'-'+exerciseIndex+'" role="listbox" aria-label="Übungsvorschläge"></div></label>';
+ var id='ed-exercise-name-'+dayIndex+'-'+exerciseIndex,listId='exerciseautocomplete-'+dayIndex+'-'+exerciseIndex;
+ var attributes='data-ed-day="'+dayIndex+'" data-ed-ex="'+exerciseIndex+'" data-ed-field="name"';
+ return '<div class="edfield wide"><label class="edlabel" for="'+id+'">Übungsname</label>'+editorSuggestionInput(id,listId,'Übungsname',ex.name,attributes)+'</div>';
 }
 function editorLibraryTypeSignature(entry){return exerciseLibraryTypeSignature(entry);}
 function editorApplyExerciseLibraryType(ex,entry){
@@ -141,16 +169,73 @@ function editorApplyExerciseLibraryEntry(ex,entry){
  if(entry.weightConvention)ex.weightConvention=entry.weightConvention;else if(entry.id&&EXERCISE_WEIGHT_CONVENTIONS[entry.id])ex.weightConvention=EXERCISE_WEIGHT_CONVENTIONS[entry.id];else delete ex.weightConvention;
  ex.name=entry.de;ex._referenceName=entry.de;ex.en=entry.en;ex.cue=entry.technik;ex.video=entry.video;ex.proxy=entry.ersatz;if(entry.einseitig===true)ex.perSide=true;else delete ex.perSide;editorApplyExerciseLibraryType(ex,entry);return ex;
 }
-function editorChooseExerciseLibraryEntry(dayIndex,exerciseIndex,entry,confirmed){
+function editorChooseExerciseLibraryEntry(dayIndex,exerciseIndex,entry,confirmed,returnTo){
  var day=editorDraft&&editorDraft.days[dayIndex],ex=day&&day.exercises[exerciseIndex];if(!ex||!entry)return false;
- if(!confirmed&&(ex.exerciseId!==undefined&&ex.exerciseId!==entry.id||editorExerciseLibraryWouldOverwrite(ex,entry))){showModal("Vorhandene Angaben ersetzen?","Soll Satzkraft die Übungszuordnung und die vorhandenen Angaben mit dieser Bibliotheksübung ersetzen? Die Satzfelder werden passend übernommen.",[{label:"Bibliothekswerte übernehmen",cls:"primary",action:function(){editorChooseExerciseLibraryEntry(dayIndex,exerciseIndex,entry,true);}},{label:"Abbrechen",action:null}]);return false;}
- editorPushUndo("Übung aus Bibliothek übernommen");editorApplyExerciseLibraryEntry(ex,entry);renderProgramEditor("days",dayIndex,exerciseIndex);return true;
+ if(!confirmed&&(ex.exerciseId!==undefined&&ex.exerciseId!==entry.id||editorExerciseLibraryWouldOverwrite(ex,entry))){showModal("Vorhandene Angaben ersetzen?","Soll Satzkraft die Übungszuordnung und die vorhandenen Angaben mit dieser Bibliotheksübung ersetzen? Die Satzfelder werden passend übernommen.",[{label:"Bibliothekswerte übernehmen",cls:"primary",action:function(){editorChooseExerciseLibraryEntry(dayIndex,exerciseIndex,entry,true,returnTo);}},{label:"Abbrechen",action:null}],returnTo);return false;}
+ editorPushUndo("Übung aus Bibliothek übernommen");editorApplyExerciseLibraryEntry(ex,entry);renderProgramEditor("days",dayIndex,exerciseIndex);
+ if(returnTo)focusSurface(document.getElementById("lib"),"#"+returnTo.id);
+ return true;
 }
-function renderExerciseLibraryAutocomplete(input){
- var dayIndex=+input.dataset.edDay,exerciseIndex=+input.dataset.edEx,box=document.getElementById("exerciseautocomplete-"+dayIndex+"-"+exerciseIndex);if(!box)return;
- box.innerHTML=exerciseLibraryMatches(input.value,6).map(function(entry,index){return'<button type="button" class="edautosuggestion" id="exerciseoption-'+dayIndex+'-'+exerciseIndex+'-'+index+'" role="option" aria-selected="false" data-exercise-suggestion="'+attr(entry.de)+'" data-exercise-suggestion-id="'+attr(entry.id||'')+'" data-ed-day="'+dayIndex+'" data-ed-ex="'+exerciseIndex+'"><span>'+esc(entry.de)+'</span><small>'+esc(entry.en)+'</small></button>';}).join("");input.setAttribute("aria-expanded",box.children.length?"true":"false");
+function editorTimedSuggestions(kind,query){
+ var needle=query.trim().toLocaleLowerCase('de');
+ return WUCD_LIB[kind].filter(function(name){return name.toLocaleLowerCase('de').includes(needle);});
 }
-function loadExerciseLibraryForEditor(){loadExerciseLibrary().then(function(){var input=document.activeElement;if(input&&input.dataset&&input.dataset.edField==="name"&&input.dataset.edEx!=null)renderExerciseLibraryAutocomplete(input);});}
+function renderEditorSuggestions(input,showAll){
+ var list=document.getElementById(input.getAttribute('aria-controls')),kind=input.dataset.edWucd;
+ var entries=kind?editorTimedSuggestions(kind,showAll?'':input.value).map(function(name){return {de:name};}):exerciseLibraryMatches(input.value,6);
+ input.removeAttribute('aria-activedescendant');
+ if(!entries.length){closeChoiceField(input);return;}
+ list.innerHTML=entries.map(function(entry,index){
+  var data=kind?'data-timed-suggestion="'+attr(entry.de)+'"':'data-exercise-suggestion="'+attr(entry.de)+'" data-exercise-suggestion-id="'+attr(entry.id||'')+'"';
+  return '<button type="button" class="choice-option" role="option" tabindex="-1" aria-selected="'+(entry.de===input.value)+'" id="'+attr(list.id)+'-'+index+'" '+data+'>'+
+   '<span><span class="choice-option-label">'+esc(entry.de)+'</span>'+(entry.en?'<small class="choice-option-detail">'+esc(entry.en)+'</small>':'')+'</span>'+icon('check')+'</button>';
+ }).join('');
+ list.scrollTop=0;
+ if(input.getAttribute('aria-expanded')!=='true')closeOtherChoiceFields(input.parentElement);
+ input.parentElement.classList.remove('choice-closing');
+ input.nextElementSibling.inert=false;
+ input.setAttribute('aria-expanded','true');
+}
+function chooseEditorSuggestion(option){
+ var input=option.closest('.choice-suggestions').querySelector('input');
+ input.focus({preventScroll:true});
+ if(option.hasAttribute('data-timed-suggestion')){
+  if(input.value!==option.dataset.timedSuggestion){
+   input.value=option.dataset.timedSuggestion;
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  closeChoiceField(input);
+  return;
+ }
+ closeChoiceField(input);
+ var entry=findExerciseLibraryEntryById(option.dataset.exerciseSuggestionId)||findExerciseLibraryEntry(option.dataset.exerciseSuggestion);
+ editorChooseExerciseLibraryEntry(+input.dataset.edDay,+input.dataset.edEx,entry,false,input);
+}
+function editorSuggestionKeydown(event){
+ var input=event.target;
+ if(!input.matches('.choice-suggestions > input')||event.isComposing)return;
+ var key=event.key,open=input.getAttribute('aria-expanded')==='true';
+ if(key==='Escape'||key==='Tab'){
+  if(open){closeChoiceField(input);if(key==='Escape')event.preventDefault();}
+  return;
+ }
+ var active=document.getElementById(input.getAttribute('aria-activedescendant'));
+ if(key==='Enter'&&open){
+  event.preventDefault();
+  if(active)chooseEditorSuggestion(active);else closeChoiceField(input);
+  return;
+ }
+ if(key!=='ArrowDown'&&key!=='ArrowUp')return;
+ if(!open)renderEditorSuggestions(input,true);
+ if(input.getAttribute('aria-expanded')!=='true')return;
+ var options=Array.from(document.getElementById(input.getAttribute('aria-controls')).children);
+ var index=options.indexOf(active);
+ event.preventDefault();
+ if(key==='ArrowDown')index=Math.min(index+1,options.length-1);
+ else index=index<0?options.length-1:Math.max(index-1,0);
+ activeChoiceOption(input,options[index]);
+}
+function loadExerciseLibraryForEditor(){loadExerciseLibrary().then(function(){var input=document.activeElement;if(input&&input.dataset&&input.dataset.edField==="name"&&input.dataset.edEx!=null)renderEditorSuggestions(input,false);});}
 function editorReleaseReference(dayIndex,exerciseIndex,confirmed){
  var ex=editorDraft&&editorDraft.days[dayIndex]&&editorDraft.days[dayIndex].exercises[exerciseIndex];if(!ex||ex.exerciseId===undefined)return false;
  if(!confirmed){showModal("Übungszuordnung lösen?","Name, Satzfelder und Trainingswerte bleiben erhalten. Die Übung wird anschließend als freie Programmübung geführt.",[{label:"Zuordnung lösen",cls:"primary",action:function(){editorReleaseReference(dayIndex,exerciseIndex,true);}},{label:"Abbrechen",action:null}]);return false;}
@@ -167,11 +252,17 @@ function editorConfirmReferenceNames(continuation){
 function editorPhaseLabel(phase){return phase==="intensiv"?"Intensiv":phase==="deload"?"Erholungswoche":"Aufbau";}
 function editorPhaseHelp(phase){return phase==="intensiv"?"Schwerer trainieren, meist mit weniger Wiederholungen. Diese Woche eignet sich für erfahrene Trainierende.":phase==="deload"?"Bewusst leichter trainieren, damit sich der Körper erholt. Satzzahlen und Anstrengung sollten niedriger sein.":"Normal trainieren, Technik festigen und das Gewicht schrittweise steigern.";}
 function editorRirOptions(current){
- var values=[["4-5","Erholung · 4-5 Wiederholungen übrig"],["4","Locker · etwa 4 übrig"],["3-4","Locker · 3-4 übrig"],["3","Kontrolliert · etwa 3 übrig"],["2-3","Kontrolliert · 2-3 übrig"],["2","Fordernd · etwa 2 übrig"],["1-2","Fordernd · 1-2 übrig"],["1","Schwer · etwa 1 übrig"],["0","Sehr schwer · keine übrig"]],h="",known=false,cur=String(current==null?"":current);
- h+=editorOption("","Keine feste Vorgabe",cur);
- values.forEach(function(o){if(o[0]===cur)known=true;h+=editorOption(o[0],o[1],cur);});
- if(!known&&cur)h+=editorOption(cur,"Bisheriger Wert · RIR "+cur,cur);
- return h;
+ var options=[
+  {value:"",label:"Keine feste Vorgabe"},
+  {value:"4-5",label:"Erholung · 4-5 Wiederholungen übrig"}, {value:"4",label:"Locker · etwa 4 übrig"},
+  {value:"3-4",label:"Locker · 3-4 übrig"}, {value:"3",label:"Kontrolliert · etwa 3 übrig"},
+  {value:"2-3",label:"Kontrolliert · 2-3 übrig"}, {value:"2",label:"Fordernd · etwa 2 übrig"},
+  {value:"1-2",label:"Fordernd · 1-2 übrig"}, {value:"1",label:"Schwer · etwa 1 übrig"},
+  {value:"0",label:"Sehr schwer · keine übrig"}
+ ];
+ var value=String(current==null?"":current);
+ if(!options.some(function(option){return option.value===value;}))options.push({value:value,label:"Bisheriger Wert · RIR "+value});
+ return options;
 }
 function editorDraftSets(d,ex,weekIndex){var w=d.weeks[Math.max(0,Math.min(weekIndex||0,d.weeks.length-1))];return ex.sets!=null?ex.sets:((w&&w.sets&&w.sets[ex.category]!=null)?w.sets[ex.category]:3);}
 function editorDraftReps(d,ex,weekIndex){var w=d.weeks[Math.max(0,Math.min(weekIndex||0,d.weeks.length-1))],c=d.categories[ex.category],r=ex.reps||(c&&c.reps&&w&&c.reps[w.phase]);return Array.isArray(r)?r:null;}
@@ -197,35 +288,40 @@ function editorExerciseType(ex){
  if(!ex.weighted&&unit==="reps")return"bodyweight";
  return"custom";
 }
-function editorExerciseTypeOptions(ex){
- var current=editorExerciseType(ex),h="";
- h+=editorOption("weight","Mit Gewicht (Hantel, Maschine)",current);
- h+=editorOption("bodyweight","Nur Körpergewicht (z. B. Liegestütze)",current);
- h+=editorOption("added_weight","Körpergewicht + Zusatzgewicht (z. B. Klimmzüge mit Gürtel)",current);
- h+=editorOption("seconds","Halten auf Zeit (z. B. Plank)",current);
- if(current==="custom")h+=editorOption("custom","Individuell (aktuelle Einstellung)",current);
- return h;
+function editorExerciseTypeOptions(type){
+ var options=[
+  {value:"weight",label:"Mit Gewicht (Hantel, Maschine)"},
+  {value:"bodyweight",label:"Nur Körpergewicht (z. B. Liegestütze)"},
+  {value:"added_weight",label:"Körpergewicht + Zusatzgewicht (z. B. Klimmzüge mit Gürtel)"},
+  {value:"seconds",label:"Halten auf Zeit (z. B. Plank)"}
+ ];
+ if(type==="custom")options.push({value:"custom",label:"Individuell (aktuelle Einstellung)"});
+ return options;
 }
-function editorWucdOptions(kind,current){var h="",list=WUCD_LIB[kind]||[];list.forEach(function(name){h+=editorOption(name,name,current);});return h;}
 function renderEditorWucdList(day,dayIndex,kind,label){
  var list=Array.isArray(day[kind])?day[kind]:[],h='<div class="edwucdgroup"><div class="edwucdtitle"><span>'+esc(label)+'</span><button class="edmini" data-ed-wucd-add="'+kind+'" data-ed-day="'+dayIndex+'"'+(list.length>=8?' disabled':'')+'>'+icon("plus")+' Eintrag</button></div>';
  if(!list.length)h+='<div class="edempty">Noch keine Einträge.</div>';
- list.forEach(function(item,index){h+='<div class="edwucdrow"><select aria-label="'+attr(label)+' Übung '+(index+1)+'" data-ed-wucd="'+attr(kind)+'" data-ed-day="'+dayIndex+'" data-ed-wucd-index="'+index+'" data-ed-field="name">'+editorWucdOptions(kind,item.name)+'</select><input type="number" min="15" max="180" step="1" value="'+attr(item.seconds)+'" aria-label="Sekunden" data-ed-wucd="'+attr(kind)+'" data-ed-day="'+dayIndex+'" data-ed-wucd-index="'+index+'" data-ed-field="seconds"><div class="edwucdmove"><button class="edmini" data-ed-wucd-move="-1" data-ed-wucd-kind="'+attr(kind)+'" data-ed-day="'+dayIndex+'" data-ed-wucd-index="'+index+'" aria-label="Nach oben"'+(index===0?' disabled':'')+'>Nach oben</button><button class="edmini" data-ed-wucd-move="1" data-ed-wucd-kind="'+attr(kind)+'" data-ed-day="'+dayIndex+'" data-ed-wucd-index="'+index+'" aria-label="Nach unten"'+(index===list.length-1?' disabled':'')+'>Nach unten</button><button class="edmini" data-ed-wucd-delete="'+attr(kind)+'" data-ed-day="'+dayIndex+'" data-ed-wucd-index="'+index+'" aria-label="Eintrag löschen">Löschen</button></div></div>';});
+ list.forEach(function(item,index){
+  var prefix='ed-'+kind+'-'+dayIndex+'-'+index;
+  var attributes='placeholder="Eigene Übung oder Vorschlag" data-ed-wucd="'+attr(kind)+'" data-ed-day="'+dayIndex+'" data-ed-wucd-index="'+index+'" data-ed-field="name"';
+  h+='<div class="edwucdrow">'+editorSuggestionInput(prefix+'-name',prefix+'-options',label+' Übung '+(index+1),item.name,attributes)+'<input type="number" min="15" max="180" step="1" value="'+attr(item.seconds)+'" aria-label="Sekunden" data-ed-wucd="'+attr(kind)+'" data-ed-day="'+dayIndex+'" data-ed-wucd-index="'+index+'" data-ed-field="seconds"><div class="edwucdmove"><button class="edmini" data-ed-wucd-move="-1" data-ed-wucd-kind="'+attr(kind)+'" data-ed-day="'+dayIndex+'" data-ed-wucd-index="'+index+'" aria-label="Nach oben"'+(index===0?' disabled':'')+'>Nach oben</button><button class="edmini" data-ed-wucd-move="1" data-ed-wucd-kind="'+attr(kind)+'" data-ed-day="'+dayIndex+'" data-ed-wucd-index="'+index+'" aria-label="Nach unten"'+(index===list.length-1?' disabled':'')+'>Nach unten</button><button class="edmini" data-ed-wucd-delete="'+attr(kind)+'" data-ed-day="'+dayIndex+'" data-ed-wucd-index="'+index+'" aria-label="Eintrag löschen">Löschen</button></div></div>';});
  return h+'</div>';
 }
 function renderEditorTraining(d,catKeys){
  editorDayIndex=Math.max(0,Math.min(editorDayIndex,d.days.length-1));
- var day=d.days[editorDayIndex],h='<div class="edguide"><div><strong>So bearbeitest du dein Training</strong>Wähle einen Tag und öffne eine Übung. Ziehe Übungen am Griff rechts; die Liste und Nummern sortieren sich dabei direkt neu. Trainingstage hältst du oben kurz fest.</div></div>';
+ var day=d.days[editorDayIndex],h='<div class="edguide"><div><strong>So bearbeitest du dein Training</strong>Wähle oben einen Trainingstag. Die Reihenfolge der Übungen änderst du am Griff rechts.</div></div>';
  h+='<div class="edviewhead"><div class="meta"><h2>'+esc(d.name)+'</h2><p>Dein Plan sieht hier fast genauso aus wie beim Training.</p></div><button class="edmini" id="edaddday"'+(d.days.length>=LIMITS.maxDays?' disabled':'')+'>'+icon("plus")+' Tag</button></div>';
  var slots=new Array(7);d.days.forEach(function(item,di){var pos=EDITOR_WEEKDAYS.indexOf(item.weekday);if(pos>=0&&slots[pos]==null)slots[pos]=di;});
  h+='<div class="wstrip" role="group" aria-label="Trainingstag auswählen">';
- for(var wi=0;wi<7;wi++){var di=slots[wi];if(di!=null)h+='<button class="wday train'+(di===editorDayIndex?' active':'')+'" data-ed-daypick="'+di+'" data-ed-drag-day="'+di+'" data-ed-weekday-slot="'+wi+'" aria-pressed="'+(di===editorDayIndex)+'" title="Antippen: öffnen · halten: auf anderen Tag verschieben"><span class="wdn">'+WD_ABBR[wi]+'</span><span class="wstat editor-day-grip" aria-hidden="true"></span></button>';else h+='<div class="wday rest" data-ed-weekday-slot="'+wi+'"><span class="wdn">'+WD_ABBR[wi]+'</span><span class="wstat"></span></div>';}
+ for(var wi=0;wi<7;wi++){var di=slots[wi];if(di!=null)h+='<button class="wday train'+(di===editorDayIndex?' active':'')+'" data-ed-daypick="'+di+'" data-ed-drag-day="'+di+'" data-ed-weekday-slot="'+wi+'" aria-pressed="'+(di===editorDayIndex)+'" title="Tag auswählen oder auf einen anderen Wochentag ziehen"><span class="wdn">'+WD_ABBR[wi]+'</span><span class="wstat editor-day-grip" aria-hidden="true"></span></button>';else h+='<div class="wday rest" data-ed-weekday-slot="'+wi+'"><span class="wdn">'+WD_ABBR[wi]+'</span><span class="wstat"></span></div>';}
  h+='</div>';
  if(!day)return h+'<div class="edemptyday">Noch kein Trainingstag vorhanden.</div>';
- h+='<div class="eddaysettings"><div class="edgrid"><label class="edfield">'+editorLabel("Trainingstag")+'<select data-ed-day="'+editorDayIndex+'" data-ed-field="weekday">'+editorWeekdayOptions(d.days,editorDayIndex)+'</select></label>';
+ h+='<div class="eddaysettings"><div class="edgrid">';
+ h+=editorChoice({id:'ed-weekday',label:'Wochentag',value:day.weekday,options:editorWeekdayOptions(d.days,editorDayIndex),
+  attributes:'data-ed-day="'+editorDayIndex+'" data-ed-field="weekday"'});
  h+=editorInput('Name des Tages',day.title||'','data-ed-day="'+editorDayIndex+'" data-ed-field="title"',{max:60});h+='</div>';
- h+='<div class="libnote">'+day.exercises.length+' Übungen · Tag oben halten und auf einen anderen Wochentag ziehen</div></div>';
- h+='<details class="edadvanced"'+editorSectionAttrs("wucd")+'><summary><span class="edlabel"><button type="button" class="infoterm" data-info="wucd" aria-label="Erklärung: Warm-up &amp; Cool-down">Warm-up &amp; Cool-down</button></span></summary><div class="edbody"><div class="edwucdhelp">Rein zeitbasiert, geführt mit Timer. Übungen stammen aus einer festen Liste.</div>'+renderEditorWucdList(day,editorDayIndex,"warmup","Warm-up")+renderEditorWucdList(day,editorDayIndex,"cooldown","Cool-down")+'</div></details>';
+ h+='<div class="libnote">'+day.exercises.length+(day.exercises.length===1?' Übung':' Übungen')+' an diesem Tag</div></div>';
+ h+='<details class="edadvanced"'+editorSectionAttrs("wucd")+'><summary><span class="edlabel">Warm-up &amp; Cool-down</span></summary><div class="edbody"><button type="button" class="progtextaction" data-info="wucd">Warm-up &amp; Cool-down erklärt</button><div class="edwucdhelp">Eigene Übungen oder Vorschläge, geführt mit Timer. Jeweils 15–180 Sekunden.</div>'+renderEditorWucdList(day,editorDayIndex,"warmup","Warm-up")+renderEditorWucdList(day,editorDayIndex,"cooldown","Cool-down")+'</div></details>';
  day.exercises.forEach(function(ex,ei){var c=d.categories[ex.category]||{},isOpen=editorExerciseIndex===ei,pendingReplacement=!!(ex._ref&&editorPendingReplacementRefs[ex._ref]);
   var editorColor=CAT_COLORS.indexOf(c.color)>=0?c.color:"slate";
   h+='<div class="edexercise'+(isOpen?' open':'')+(pendingReplacement?' pendingreplacement':'')+'" data-ed-ex-card="'+ei+'"><div class="edexhead"><div class="edexmain"><div class="edexname"><span class="edordernum">'+(ei+1)+'</span> · <span class="edexlabel">'+esc(ex.name)+'</span>'+(pendingReplacement?'<span class="pendingreplacementbadge">Zu prüfen</span>':'')+'</div><div class="edexmeta"><span class="tag '+editorColor+'">'+esc(c.label||ex.category)+'</span><span class="edexparams">'+esc(editorExerciseMeta(ex,d).split(' · ').slice(1).join(' · '))+'</span></div></div><button class="edmini" data-ed-openex="'+ei+'">'+(isOpen?'Schließen':'Bearbeiten')+'</button>'+(isOpen?'':'<button class="eddrag" data-ed-drag-ex="'+ei+'" data-ed-day="'+editorDayIndex+'" aria-label="'+attr(ex.name)+' halten und verschieben" title="Halten und verschieben"></button>')+'</div>';
@@ -233,15 +329,21 @@ function renderEditorTraining(d,catKeys){
    h+=editorExerciseNameInput(ex,editorDayIndex,ei);
    h+='<div class="edfield wide"><button type="button" class="progtextaction" data-editor-personal-new="1">Eigene Übung in der Bibliothek erstellen</button></div>';
    if(ex.exerciseId!==undefined)h+='<div class="edfield wide"><small>'+esc(exerciseReferenceError(ex,false)||("Zuordnung: "+(exerciseReferenceDefinition(ex.exerciseId)||ex.exerciseDefinition).name))+'</small><button type="button" class="edmini" data-ed-release-reference="'+ei+'" data-ed-day="'+editorDayIndex+'">Übungszuordnung lösen</button></div>';
-   h+='<label class="edfield">'+editorLabel("Trainingsgruppe","gruppe")+'<select data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="category">';catKeys.forEach(function(key){h+=editorOption(key,d.categories[key].label,ex.category);});h+='</select><small>Steuert Standardwerte und Satzpause.</small></label>';
-   h+='<label class="edfield wide">'+editorLabel("Übungstyp","typ")+'<select data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="exerciseType">'+editorExerciseTypeOptions(ex)+'</select></label>';
+   var exerciseAttributes='data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" ',type=editorExerciseType(ex);
+   h+=editorChoice({id:'ed-category',label:'Trainingsgruppe',help:'gruppe',value:ex.category,
+    options:catKeys.map(function(key){return {value:key,label:d.categories[key].label};}),attributes:exerciseAttributes+'data-ed-field="category"',
+    note:'Steuert Standardwerte und Satzpause.'});
+   h+=editorChoice({id:'ed-exerciseType',label:'Übungstyp',help:'typ',wide:true,value:type,options:editorExerciseTypeOptions(type),
+    attributes:exerciseAttributes+'data-ed-field="exerciseType"'});
    h+='<div class="edcheckrow" style="grid-column:1/-1"><label class="edcheck"><input type="checkbox" data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="perSide"'+(ex.perSide?' checked':'')+'> Je Seite ausführen (z. B. Ausfallschritte) – die App zeigt „je Seite“ an</label></div>';
-   if(ex.unit==="seconds")h+='<label class="edfield wide">'+editorLabel("Timer-Modus","vorgabe")+'<select data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="timerMode">'+editorOption("target","Zielzeit · stoppt am oberen Ziel automatisch",ex.timerMode||"target")+editorOption("max","Maximalzeit · läuft bis zu meinem Stopp",ex.timerMode||"target")+'</select><small>Zielzeit eignet sich für feste Vorgaben; Maximalzeit misst, wie lange du sauber durchhältst.</small></label>';
+   if(ex.unit==="seconds")h+=editorChoice({id:'ed-timerMode',label:'Timer-Modus',help:'vorgabe',wide:true,value:ex.timerMode||'target',
+    options:[{value:'target',label:'Zielzeit · stoppt am oberen Ziel automatisch'},{value:'max',label:'Maximalzeit · läuft bis zu meinem Stopp'}],
+    attributes:exerciseAttributes+'data-ed-field="timerMode"',note:'Zielzeit eignet sich für feste Vorgaben; Maximalzeit misst, wie lange du sauber durchhältst.'});
    var ownPrescription=ex.sets!=null||Array.isArray(ex.reps),effectiveSets=editorDraftSets(d,ex,editorWeekIndex),effectiveReps=editorDraftReps(d,ex,editorWeekIndex),unitLabel=ex.unit==="seconds"?'Sekunden':'Wiederholungen';
-   h+='<div class="edprescription"><h3>Trainingsvorgabe</h3><div class="libnote">Sätze und '+unitLabel+' stehen später genau so in der Trainingsansicht.</div><div class="edcheckrow"><label class="edcheck"><input type="checkbox" data-ed-own="1" data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'"'+(ownPrescription?' checked':'')+'> Eigene Vorgabe für diese Übung</label>'+editorInfoButton("vorgabe","Erklärung")+'</div>';
+   h+='<div class="edprescription"><h3>Trainingsvorgabe</h3><div class="libnote">Sätze und '+unitLabel+' stehen später genau so in der Trainingsansicht.</div><div class="edcheckrow"><label class="edcheck"><input type="checkbox" data-ed-own="1" data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'"'+(ownPrescription?' checked':'')+'> Eigene Vorgabe für diese Übung</label>'+editorInfoButton("vorgabe","Eigene Vorgabe","Erklärung")+'</div>';
    if(ownPrescription){var editorRepMax=ex.unit==="seconds"?SET_TIME_MAX_SECONDS:SET_REP_MAX;h+='<div class="edprescgrid">'+editorInput('Sätze',effectiveSets,'data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="sets"',{type:'number',min:1,max:LIMITS.maxSets,step:'1'})+editorInput('Min. '+unitLabel,effectiveReps?effectiveReps[0]:8,'data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="repMin"',{type:'number',min:1,max:editorRepMax,step:'1'})+editorInput('Max. '+unitLabel,effectiveReps?effectiveReps[1]:12,'data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="repMax"',{type:'number',min:1,max:editorRepMax,step:'1'})+'</div>'+(ex.unit==="seconds"?'<div class="libnote" style="margin-top:8px">Angabe in Sekunden (900 = 15 min, maximal 5999 = 99:59 min)</div>':'');}else{h+='<div class="edinherited">ℹ <span><b>Standard der Trainingsgruppe, Woche '+(editorWeekIndex+1)+':</b> '+effectiveSets+' Sätze'+(effectiveReps?' · '+(ex.unit==="seconds"?fmtSecondsRange(effectiveReps[0],effectiveReps[1]):effectiveReps[0]+(effectiveReps[0]===effectiveReps[1]?'':'–'+effectiveReps[1])+' Wdh'):' · freie Vorgabe')+'. Aktiviere „Eigene Vorgabe“, um nur diese Übung anzupassen.</span></div>';}
    h+='</div>';
-   if(ex.weighted){h+=editorInput(ex.bodyweight?'Zusatzgewicht in kg, 0 = ohne':'Startgewicht (kg)',ex.startWeight==null?0:ex.startWeight,'data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="startWeight"',{type:'number',min:0,max:2000,step:'0.1',info:'gewicht'});h+=editorInput('Steigerung (kg)',ex.increment==null?2.5:ex.increment,'data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="increment"',{type:'number',min:.1,max:100,step:'0.1',info:'gewicht'});if(ex.bodyweight)h+='<div class="libnote" style="grid-column:1/-1">Eingetragen wird nur das Zusatzgewicht.</div>';}
+   if(ex.weighted){h+=editorInput(ex.bodyweight?'Zusatzgewicht in kg, 0 = ohne':'Startgewicht (kg)',ex.startWeight==null?0:ex.startWeight,'data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="startWeight"',{type:'number',min:0,max:2000,step:'0.1',info:'gewicht',id:'ed-startWeight'});h+=editorInput('Steigerung (kg)',ex.increment==null?2.5:ex.increment,'data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="increment"',{type:'number',min:.1,max:100,step:'0.1',info:'gewicht',id:'ed-increment'});if(ex.bodyweight)h+='<div class="libnote" style="grid-column:1/-1">Eingetragen wird nur das Zusatzgewicht.</div>';}
    h+=editorInput('Zusätzliches Ziel / Hinweis',ex.target||'','data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="target"',{wide:true,max:200});
    h+=editorInput('Technik-Hinweis',ex.cue||'','data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="cue"',{wide:true,area:true,max:200});
    h+=editorInput('Video-Suchbegriff',ex.video||'','data-ed-day="'+editorDayIndex+'" data-ed-ex="'+ei+'" data-ed-field="video"',{max:200});
@@ -257,9 +359,11 @@ function renderEditorWeeks(d,catKeys){
  h+='<div class="edviewhead"><div class="meta"><h2>'+d.weeks.length+' Trainingswochen</h2><p>Jede Woche kann einen eigenen Schwerpunkt und eine eigene Anstrengung haben.</p></div><button class="edmini" id="edaddweek"'+(d.weeks.length>=LIMITS.maxWeeks?' disabled':'')+'>'+icon("plus")+' Woche</button></div>';
  h+='<div class="edweekstrip" role="group" aria-label="Woche auswählen">';d.weeks.forEach(function(item,wi){h+='<button class="edweekbtn'+(wi===editorWeekIndex?' active':'')+'" data-ed-weekpick="'+wi+'" aria-pressed="'+(wi===editorWeekIndex)+'" aria-label="Woche '+(wi+1)+' · '+attr(item.label)+'">'+(wi+1)+'</button>';});h+='</div>';
  h+='<div class="eddaysettings"><div class="edviewhead"><div class="meta"><h2>Woche '+(editorWeekIndex+1)+' · '+esc(w.label)+'</h2><p>'+esc(editorPhaseLabel(w.phase))+'</p></div></div><div class="edgrid">';
- h+='<label class="edfield">'+editorLabel("Wie soll trainiert werden?","phase")+'<select data-ed-week="'+editorWeekIndex+'" data-ed-field="phase">'+editorOption('aufbau','Aufbau · normal steigern',w.phase)+editorOption('intensiv','Intensiv · schwerer trainieren',w.phase)+editorOption('deload','Erholungswoche · bewusst leichter',w.phase)+'</select></label>';
+ h+=editorChoice({id:'ed-phase',label:'Wie soll trainiert werden?',help:'phase',value:w.phase,attributes:'data-ed-week="'+editorWeekIndex+'" data-ed-field="phase"',
+  options:[{value:'aufbau',label:'Aufbau · normal steigern'},{value:'intensiv',label:'Intensiv · schwerer trainieren'},{value:'deload',label:'Erholungswoche · bewusst leichter'}]});
  h+=editorInput('Name der Woche',w.label,'data-ed-week="'+editorWeekIndex+'" data-ed-field="label"',{max:30});
- h+='<label class="edfield wide">'+editorLabel("Anstrengung","rir")+'<select data-ed-week="'+editorWeekIndex+'" data-ed-field="rir">'+editorRirOptions(w.rir)+'</select></label>';
+ h+=editorChoice({id:'ed-rir',label:'Anstrengung',help:'rir',wide:true,value:String(w.rir==null?'':w.rir),options:editorRirOptions(w.rir),
+  attributes:'data-ed-week="'+editorWeekIndex+'" data-ed-field="rir"'});
  h+='</div><div class="edphasehelp"><b>'+esc(editorPhaseLabel(w.phase))+':</b> '+esc(editorPhaseHelp(w.phase))+'</div>';
  h+='<div class="edgrid">'+editorInput('Hinweis für diese Woche',w.note||'','data-ed-week="'+editorWeekIndex+'" data-ed-field="note"',{wide:true,area:true,max:200})+'</div>';
  h+='<details class="edadvanced"'+editorSectionAttrs("weeksets")+'><summary>Satzzahlen der Trainingsgruppen</summary><div class="edbody"><div class="libnote" style="margin:0 0 9px">Hier legst du fest, wie viele Sätze eine Trainingsgruppe in dieser Woche bekommt. Eigene Übungsvorgaben bleiben davon unberührt.</div><div class="edgrid">';
@@ -272,12 +376,14 @@ function renderEditorDetails(d,catKeys){
  h+=editorInput('Programmname',d.name,'data-ed-program="name"',{wide:true,max:LIMITS.maxNameLen});
  h+=editorInput('Beschreibung (optional)',d.description||'','data-ed-program="description"',{wide:true,area:true,max:200});
  h+='<label class="edfield">'+editorLabel("Untertitel")+'<input type="text" value="'+attr(d.art||'')+'" data-ed-program="art" maxlength="24"><small>Zum Beispiel „Einsteiger“ – steht unter dem Programmnamen.</small></label>';
- h+='<label class="edfield">'+editorLabel("Bereich")+'<select data-ed-program="bereich"><option value=""'+(d.bereich?'':' selected')+'>Kein Bereich</option>';BEREICHE.forEach(function(b){h+=editorOption(b,b,d.bereich);});h+='</select><small>Einordnung für die Programm-Bibliothek.</small></label>';
+ var areas=[{value:'',label:'Kein Bereich'}].concat(BEREICHE.map(function(area){return {value:area,label:area};}));
+ h+=editorChoice({id:'ed-area',label:'Bereich',value:d.bereich||'',options:areas,attributes:'data-ed-program="bereich"',note:'Einordnung für die Programm-Bibliothek.'});
  h+='</div></div>';
- h+='<details class="edadvanced"'+editorSectionAttrs("groups")+'><summary><span class="edlabel"><button type="button" class="infoterm" data-info="gruppe" aria-label="Erklärung: Trainingsgruppen">Trainingsgruppen ('+catKeys.length+')</button></span></summary><div class="edbody"><div class="edcategoryhelp"><b>Was ist eine Trainingsgruppe?</b><br>Sie bündelt Standardwerte für ähnliche Übungen – zum Beispiel „Kraft“ mit längerer Satzpause und 5–7 Wiederholungen. Änderungen gelten für alle Übungen der Gruppe, außer eine Übung hat eine eigene Vorgabe.</div>';
+ h+='<details class="edadvanced"'+editorSectionAttrs("groups")+'><summary><span class="edlabel">Trainingsgruppen ('+catKeys.length+')</span></summary><div class="edbody"><button type="button" class="progtextaction" data-info="gruppe">Trainingsgruppen erklärt</button><div class="edcategoryhelp"><b>Was ist eine Trainingsgruppe?</b><br>Sie bündelt Standardwerte für ähnliche Übungen – zum Beispiel „Kraft“ mit längerer Satzpause und 5–7 Wiederholungen. Änderungen gelten für alle Übungen der Gruppe, außer eine Übung hat eine eigene Vorgabe.</div>';
  catKeys.forEach(function(key){var c=d.categories[key],hasReps=!!c.reps;h+='<details class="edcard"'+editorSectionAttrs("category-"+key)+'><summary>'+esc(c.label)+' <span class="edkey">'+esc(key)+'</span></summary><div class="edbody"><div class="edgrid">';
   h+=editorInput('Bezeichnung',c.label,'data-ed-cat="'+attr(key)+'" data-ed-field="label"',{max:30});
-  h+='<label class="edfield">'+editorLabel("Farbe")+'<select data-ed-cat="'+attr(key)+'" data-ed-field="color">';CAT_COLORS.forEach(function(color){h+=editorOption(color,color,c.color);});h+='</select></label>';
+  h+=editorChoice({id:'ed-color-'+key,label:'Farbe',value:c.color,options:CAT_COLORS.map(function(color){return {value:color,label:color};}),
+   attributes:'data-ed-cat="'+attr(key)+'" data-ed-field="color"'});
   h+=editorInput('Satzpause (Sek.)',c.rest,'data-ed-cat="'+attr(key)+'" data-ed-field="rest"',{type:'number',min:15,max:600,step:'1'});
   h+='<label class="edfield">'+editorLabel("Wiederholungsbereiche")+'<span class="edcheck"><input type="checkbox" data-ed-reps="'+attr(key)+'"'+(hasReps?' checked':'')+'> Automatisch festlegen</span></label>';
   if(hasReps){[["aufbau","Aufbau"],["intensiv","Intensiv"],["deload","Erholung"]].forEach(function(item){var range=c.reps[item[0]]||[8,12];h+=editorInput(item[1]+' min.',range[0],'data-ed-cat="'+attr(key)+'" data-ed-rep="'+item[0]+'" data-ed-range="0"',{type:'number',min:1,max:100,step:'1'});h+=editorInput(item[1]+' max.',range[1],'data-ed-cat="'+attr(key)+'" data-ed-rep="'+item[0]+'" data-ed-range="1"',{type:'number',min:1,max:100,step:'1'});});}
@@ -297,14 +403,28 @@ function renderProgramEditor(view,index,exercise){
  if(view){if(view==="days")view="training";if(view==="categories"||view==="program")view="details";editorView=view;}
  if(index!=null){if(editorView==="training")editorDayIndex=index;if(editorView==="weeks")editorWeekIndex=index;}
  if(exercise!==undefined)editorExerciseIndex=exercise;
- var d=editorDraft,catKeys=Object.keys(d.categories),editingClass=(editorView==="training"&&editorExerciseIndex!=null?' editing-exercise':''),h='<div class="libbox editorbox'+editingClass+'"><div class="ohdr"><button class="iconbtn" id="editorback" aria-label="Zurück">'+icon("chevron-left")+'</button><h1>'+(editorSourceId?'Programm bearbeiten':'Programm erstellen')+'</h1><button class="edundo" id="editorundo"'+(editorUndoStack.length?'':' disabled')+' aria-label="Letzte Änderung rückgängig machen">'+icon("undo")+' <span>Rückgängig</span></button><button class="edtophelp" id="editorhelp" aria-label="Anleitung öffnen">Anleitung</button><button class="iconbtn" id="libclose" aria-label="Schließen">'+icon("close")+'</button></div>';
- h+='<div class="edtabs" role="tablist" aria-label="Editor-Bereiche"><button class="edtab'+(editorView==="training"?' active':'')+'" data-ed-tab="training" role="tab" aria-selected="'+(editorView==="training")+'">Training</button><button class="edtab'+(editorView==="weeks"?' active':'')+'" data-ed-tab="weeks" role="tab" aria-selected="'+(editorView==="weeks")+'">Wochen</button><button class="edtab'+(editorView==="details"?' active':'')+'" data-ed-tab="details" role="tab" aria-selected="'+(editorView==="details")+'">Details</button></div>';
- h+=editorView==="weeks"?renderEditorWeeks(d,catKeys):editorView==="details"?renderEditorDetails(d,catKeys):renderEditorTraining(d,catKeys);
+ var d=editorDraft,catKeys=Object.keys(d.categories),editingClass=(editorView==="training"&&editorExerciseIndex!=null?' editing-exercise':''),h='<div class="libbox editorbox'+editingClass+'">'+pageHeaderHtml(editorSourceId?'Programm bearbeiten':'Programm erstellen',{backId:'editorback',actions:'<button class="edundo" id="editorundo"'+(editorUndoStack.length?'':' disabled')+' aria-label="Letzte Änderung rückgängig machen">'+icon("undo")+'<span>Rückgängig</span></button><button class="edtophelp" id="editorhelp" aria-label="Anleitung öffnen">Anleitung</button>'});
+ var tabs={training:"Training",weeks:"Wochen",details:"Details"};
+ h+='<div class="segmented-control edtabs" role="tablist" aria-label="Editor-Bereiche">';
+ Object.keys(tabs).forEach(function(key){
+  var selected=editorView===key;
+  h+='<button class="edtab" id="ed-tab-'+key+'" data-ed-tab="'+key+'" role="tab" aria-selected="'+selected+'" aria-controls="ed-panel-'+key+'" tabindex="'+(selected?'0':'-1')+'">'+tabs[key]+'</button>';
+ });
+ h+='</div>';
+ Object.keys(tabs).forEach(function(key){
+  var selected=editorView===key;
+  h+='<div role="tabpanel" id="ed-panel-'+key+'" aria-labelledby="ed-tab-'+key+'"'+(selected?'':' hidden')+'>';
+  if(selected)h+=key==="weeks"?renderEditorWeeks(d,catKeys):key==="details"?renderEditorDetails(d,catKeys):renderEditorTraining(d,catKeys);
+  h+='</div>';
+ });
  h+=editorSourceId?'<div class="edsticky"><button class="smallbtn go" id="edsavecopy">Als Kopie speichern</button>'+(editorSourceId!=="default"?'<button class="smallbtn" id="edreplace">Original ersetzen</button>':'')+'</div>':'<div class="edsticky"><button class="smallbtn" id="edsavenew">Nur speichern</button><button class="smallbtn go" id="edsavenewactive">Speichern &amp; aktivieren</button></div>';
- document.getElementById("lib").innerHTML=h+'</div>';
+ setPlanPageHtml(h+'</div>');
+ document.querySelectorAll('#lib .editorbox input,#lib .editorbox button[role="combobox"],#lib .editorbox textarea').forEach(function(field){
+  editorRenderedValues.set(field,editorFieldValue(field));
+ });
  editorApplyAllFieldWarnings();
 }
-function showEditorHelp(){showModal("So funktioniert der Editor","<b>Training:</b> Hier baust du die Trainingstage. Tag oben auswählen, Übung mit ‚Bearbeiten‘ öffnen, Werte einstellen. Reihenfolge ändern: Punkt-Griff rechts halten und ziehen – oder ‚Nach oben/unten‘ in der geöffneten Übung. Einen Tag verschiebst du, indem du ihn in der Wochenleiste hältst und auf einen anderen Wochentag ziehst.<br><br><b>Wochen:</b> Jede Woche hat einen Schwerpunkt (Aufbau, Intensiv, Erholung) und eine Anstrengung (RIR). Die Satzzahlen der Trainingsgruppen brauchst du nur, wenn Wochen unterschiedlich viele Sätze haben sollen.<br><br><b>Details:</b> Name, optional Beschreibung, Untertitel und Bereich sowie die Trainingsgruppen des Programms.<br><br><b>Überall gilt:</b> Gepunktet unterstrichene Begriffe erklären die jeweilige Einstellung. ‚Rückgängig‘ oben nimmt jeden Schritt zurück. Mit ‚Als Kopie speichern‘ bleiben Original und bisheriger Fortschritt unangetastet. „Original ersetzen“ übernimmt deine Änderungen in das laufende Programm – dein bisheriger Fortschritt bleibt erhalten.",[{label:"OK",cls:"primary",action:null}]);}
+function showEditorHelp(){showModal("So funktioniert der Editor","<b>Training:</b> Hier baust du die Trainingstage. Tag oben auswählen, Übung mit ‚Bearbeiten‘ öffnen, Werte einstellen. Reihenfolge ändern: Punkt-Griff rechts halten und ziehen – oder ‚Nach oben/unten‘ in der geöffneten Übung. Wähle im Feld „Wochentag“ einen freien Tag oder „Mit … tauschen“. Du kannst den Tag auch auf den gewünschten Wochentag ziehen.<br><br><b>Wochen:</b> Jede Woche hat einen Schwerpunkt (Aufbau, Intensiv, Erholung) und eine Anstrengung (RIR). Die Satzzahlen der Trainingsgruppen brauchst du nur, wenn Wochen unterschiedlich viele Sätze haben sollen.<br><br><b>Details:</b> Name, optional Beschreibung, Untertitel und Bereich sowie die Trainingsgruppen des Programms.<br><br><b>Überall gilt:</b> Die Hilfeschalter neben den Feldern erklären die jeweilige Einstellung. ‚Rückgängig‘ oben nimmt jeden Schritt zurück. Mit ‚Als Kopie speichern‘ bleiben Original und bisheriger Fortschritt unangetastet. „Original ersetzen“ übernimmt deine Änderungen in das laufende Programm – dein bisheriger Fortschritt bleibt erhalten.",[{label:"OK",cls:"primary",action:null}]);}
 function editorFieldValue(t){return t.type==="checkbox"?t.checked:(t.type==="number"?(t.value===""?"":Number(t.value)):t.value);}
 // Live-Hinweise: melden Werte, die parseProgram beim Speichern ablehnen würde, direkt am Feld.
 function editorFieldWarning(t){
@@ -373,9 +493,10 @@ function editorApplyExerciseOrder(dayIndex,order){
 }
 function editorDayIndexAtWeekday(weekdayIndex,exceptIndex){var weekday=EDITOR_WEEKDAYS[weekdayIndex],found=null;editorDraft.days.forEach(function(day,di){if(di!==exceptIndex&&day.weekday===weekday)found=di;});return found;}
 function editorMoveDayToWeekday(dayIndex,weekdayIndex,allowSwap){var day=editorDraft.days[dayIndex],newWeekday=EDITOR_WEEKDAYS[weekdayIndex];if(!day||!newWeekday||day.weekday===newWeekday)return false;var oldWeekday=day.weekday,otherIndex=editorDayIndexAtWeekday(weekdayIndex,dayIndex);if(otherIndex!=null&&!allowSwap)return false;day.weekday=newWeekday;if(otherIndex!=null)editorDraft.days[otherIndex].weekday=oldWeekday;return true;}
-function confirmEditorDaySwap(dayIndex,weekdayIndex){
+function confirmEditorDaySwap(dayIndex,weekdayIndex,returnTo){
  var source=editorDraft.days[dayIndex],otherIndex=editorDayIndexAtWeekday(weekdayIndex,dayIndex),target=otherIndex==null?null:editorDraft.days[otherIndex];if(!source||!target)return;
- showModal("Trainingstage tauschen?","Auf <b>"+esc(EDITOR_WEEKDAYS[weekdayIndex])+"</b> liegt bereits „"+esc(target.title||target.key)+"“. Möchtest du <b>"+esc(source.weekday)+" · "+esc(source.title||source.key)+"</b> und <b>"+esc(target.weekday)+" · "+esc(target.title||target.key)+"</b> miteinander tauschen?",[{label:"Tage tauschen",cls:"primary",action:function(){editorPushUndo("Trainingstage getauscht");if(editorMoveDayToWeekday(dayIndex,weekdayIndex,true)){editorDayIndex=dayIndex;editorExerciseIndex=null;renderProgramEditor("training",dayIndex,null);}else editorUndoStack.pop();}},{label:"Nicht tauschen",action:null}]);
+ var question="Möchtest du "+esc(source.weekday)+" und "+esc(target.weekday)+" tauschen?";
+ showModal(question,"",[{label:"Tage tauschen",cls:"primary",action:function(){editorPushUndo("Trainingstage getauscht",returnTo?editorFieldSelector(returnTo):null);if(editorMoveDayToWeekday(dayIndex,weekdayIndex,true)){editorDayIndex=dayIndex;editorExerciseIndex=null;renderProgramEditor("training",dayIndex,null);if(returnTo)focusSurface(document.getElementById("lib"),"#ed-weekday");}else editorUndoStack.pop();}},{label:"Nicht tauschen",action:null}],returnTo);
 }
 function confirmEditorDeleteWeek(index){
  var week=editorDraft.weeks[index];if(!week||editorDraft.weeks.length<=1)return;
@@ -409,17 +530,44 @@ function finishEditorDrag(e,cancelled){
 function syncEditorForm(){
  var root=document.getElementById("lib");if(!root||!editorDraft)return;
  var fields=root.querySelectorAll("[data-ed-program],[data-ed-reps],[data-ed-cat],[data-ed-week],[data-ed-day],[data-ed-wucd]");
- for(var i=0;i<fields.length;i++)if(/^(INPUT|SELECT|TEXTAREA)$/.test(fields[i].tagName))updateEditorInput(fields[i]);
+ for(var i=0;i<fields.length;i++){
+  var field=fields[i];
+  if(editorRenderedValues.has(field)&&editorRenderedValues.get(field)!==editorFieldValue(field))updateEditorInput(field);
+ }
 }
 function resetProgramEditorState(){editorDraft=null;editorSourceId=null;editorInitialJSON="";editorView="training";editorDayIndex=0;editorWeekIndex=0;editorExerciseIndex=null;editorUndoStack=[];editorUndoField=null;editorDragState=null;editorUnsavedDraft=false;editorReturnView="library";editorOpenSections={};editorPendingReplacementRefs={};editorRenameChoices={};}
 function editorHasUnsavedChanges(){if(!editorDraft)return false;syncEditorForm();return editorUnsavedDraft||JSON.stringify(editorDraft)!==editorInitialJSON;}
-function finishEditorSave(exitMode){if(exitMode==="back"){resetProgramEditorState();renderLib();}else closeLib(true);}
-function discardEditorAndReturn(exitMode){var target=editorReturnView,hadPending=editorHasPendingReplacements();resetProgramEditorState();if(hadPending)clearPendingReplacementRequests();if(exitMode==="close")closeLib(true);else if(target==="preview"&&pendingProgramImport)renderImportPreview();else renderLib();if(hadPending)finishPendingReplacementFlow();}
+function finishEditorSave(exitMode){if(editorReturnView==="import"||editorReturnView==="preview"){pendingProgramImport=null;importIssue=null;if(typeof clearSavedPlanSetupDraft==="function")clearSavedPlanSetupDraft();}if(exitMode==="back"){resetProgramEditorState();renderLib();}else closeLib(true);}
+function discardEditorAndReturn(exitMode){
+ var target=editorReturnView,hadPending=editorHasPendingReplacements();
+ resetProgramEditorState();
+ if(hadPending)clearPendingReplacementRequests();
+ if(exitMode==="close")closeLib(true);
+ else if(target==="manual"){
+  renderManualCreator();
+  focusSurface(document.getElementById('lib'),'#manualstart');
+ }else if(target==="plan-action")returnToPlanAction();
+ else if((target==="preview"||target==="import")&&pendingProgramImport)renderImportPreview();
+ else if(target==="import"&&importIssue)renderImportError();
+ else renderLib();
+ if(hadPending)finishPendingReplacementFlow();
+}
 function confirmEditorExit(exitMode){
  var isNew=!editorSourceId,pendingContext=editorHasPendingReplacements(),replaceOriginal=!isNew&&(editorSourceId!=="default"||pendingContext),saveLabel=isNew?"Speichern & aktivieren":replaceOriginal?"Original ersetzen":"Als Kopie speichern";
  showModal("Änderungen noch nicht gespeichert",isNew?"Dieses neue Programm wurde noch nicht gespeichert. Möchtest du es sichern, bevor du den Editor verlässt?":"Du hast dieses Programm verändert. Möchtest du die Änderungen speichern, bevor du den Editor verlässt?",[{label:saveLabel,cls:"primary",action:function(){editorStoreProgram(replaceOriginal,isNew?exitMode:"back",isNew);}},{label:"Änderungen verwerfen",cls:"danger",action:function(){discardEditorAndReturn(exitMode);}},{label:"Weiter bearbeiten",action:null}]);
 }
-function programNameWithSuffix(base,suffix){var max=LIMITS.maxNameLen||30,room=Math.max(1,max-suffix.length),clean=String(base||"Programm").trim().slice(0,room).trim();return(clean||"P")+suffix;}
+function programNameWithSuffix(base,suffix){
+ var room=Math.max(1,(LIMITS.maxNameLen||30)-suffix.length),name=String(base||"Programm").trim();
+ if(name.length>room){
+  var clipped=name.slice(0,room);
+  if(!/\s/.test(name[room])){
+   var boundary=clipped.search(/\s+\S*$/);
+   clipped=boundary>=0?clipped.slice(0,boundary):clipped.slice(0,-1)+"…";
+  }
+  name=clipped.trim().replace(/\s+[·–-]$/,"").trim();
+ }
+ return (name||"P")+suffix;
+}
 function followupBlockName(base,programs){
  var raw=String(base||"Programm").trim(),match=raw.match(/\s·\sBlock\s+(\d+)$/),root=match?raw.slice(0,match.index).trim():raw,next=match?Math.max(2,Number(match[1])+1):2,names=Object.create(null),candidate;
  Object.keys(programs||{}).forEach(function(id){names[String(programs[id].name||"")]=true;});
@@ -456,9 +604,9 @@ function editorStoreProgram(replaceOriginal,exitMode,activateNew){if(typeof loca
  }
  var checked=parseProgram(JSON.stringify(editorDraft));if(checked.err){showModal("Programm noch nicht gespeichert",checked.err+"<br><br><span style=\"color:var(--muted)\">Deine Änderungen bleiben im Editor erhalten.</span>",[{label:"Weiter bearbeiten",action:null}]);return;}
  var personal=preparePersonalProgram(checked.prog,!!editorSourceId);if(personal.error){showModal("Programm nicht gespeichert",esc(personal.error),[{label:"Weiter bearbeiten",cls:"primary",action:null}]);return;}var p=personal.program;
- if(!replaceOriginal){var wasNew=!editorSourceId,shouldActivate=wasNew?!!activateNew:false,savedAt=Date.now();if(editorSourceId)p.name=editorUniqueCopyName(p.name,S.programs);while(S.programs[p.id])p.id=genId();p.code=genProgramCode();p.rev=1;p.createdAt=savedAt;p.updatedAt=savedAt;S.programs[p.id]=p;collectPersonalProgramDefinitions(p);S.store[p.id]=newStore(p);if(shouldActivate)setActive(p.id);if(flushSave()===false)return;if(wasNew){pendingProgramImport=null;importIssue=null;}editorUnsavedDraft=false;editorInitialJSON=JSON.stringify(editorDraft);finishEditorSave(exitMode);return;}
+ if(!replaceOriginal){var wasNew=!editorSourceId,shouldActivate=wasNew?!!activateNew:false,savedAt=Date.now();if(editorSourceId)p.name=editorUniqueCopyName(p.name,S.programs);while(S.programs[p.id])p.id=genId();p.code=genProgramCode();p.rev=1;p.createdAt=savedAt;p.updatedAt=savedAt;if(!storeNewProgram(p,shouldActivate))return;if(wasNew){pendingProgramImport=null;importIssue=null;}editorUnsavedDraft=false;editorInitialJSON=JSON.stringify(editorDraft);finishEditorSave(exitMode);return;}
  if((editorSourceId==="default"&&!pendingContext)||!S.programs[editorSourceId])return;
- var sourceId=editorSourceId,oldProg=S.programs[sourceId],oldStore=S.store[sourceId]||newStore(oldProg),sourceName=oldProg.name;if(oldProg.parent)p.parent=oldProg.parent;if(oldProg.source)p.source=oldProg.source;if(oldProg.origin)p.origin=oldProg.origin;
+ var sourceId=editorSourceId,oldProg=S.programs[sourceId],oldStore=S.store[sourceId]||newStore(oldProg),sourceName=oldProg.name;if(oldProg.parent)p.parent=oldProg.parent;if(oldProg.activityRootId)p.activityRootId=oldProg.activityRootId;if(oldProg.source)p.source=oldProg.source;if(oldProg.origin)p.origin=oldProg.origin;
  var replaceActions=[{label:pendingContext?"Änderungen übernehmen":"Ersetzen & Fortschritt behalten",cls:"primary",action:function(){var timeline;try{timeline=typeof timelineProgramFromEdit==="function"?timelineProgramFromEdit(oldProg,p,editorDraft,oldStore):p;}catch(error){showModal("Änderung nicht gespeichert",esc(error.message||"Für diese Änderung fehlt eine passende offene Einheit."),[{label:"Weiter bearbeiten",cls:"primary",action:null}]);return;}p=timeline;p.id=sourceId;p.code=oldProg.code||p.code;p.rev=(Number(oldProg.rev)||1)+1;if(typeof oldProg.createdAt==="number"&&isFinite(oldProg.createdAt)&&oldProg.createdAt>=0)p.createdAt=oldProg.createdAt;else delete p.createdAt;p.updatedAt=Date.now();S.programs[sourceId]=p;collectPersonalProgramDefinitions(p);var migrated=migrateReplaceStore(oldProg,oldStore,p,editorBuildRefMap(editorDraft));if(pendingContext)migrated.pendingReplacements=[];S.store[sourceId]=migrated;if(S.active===sourceId){alias(S);refreshPostWorkoutReplacements();}if(flushSave()===false)return;editorInitialJSON=JSON.stringify(editorDraft);finishEditorSave(exitMode);if(S.active===sourceId){renderView();renderBar();}if(pendingContext)finishPendingReplacementFlow();}}];
  if(!pendingContext)replaceActions.push({label:"Ersetzen & Fortschritt zurücksetzen",cls:"danger",action:function(){p.id=sourceId;p.code=oldProg.code||p.code;p.rev=(Number(oldProg.rev)||1)+1;if(typeof oldProg.createdAt==="number"&&isFinite(oldProg.createdAt)&&oldProg.createdAt>=0)p.createdAt=oldProg.createdAt;else delete p.createdAt;p.updatedAt=Date.now();S.programs[sourceId]=p;collectPersonalProgramDefinitions(p);S.store[sourceId]=newStore(p);if(S.active===sourceId){alias(S);refreshPostWorkoutReplacements();}if(flushSave()===false)return;editorInitialJSON=JSON.stringify(editorDraft);finishEditorSave(exitMode);if(S.active===sourceId){renderView();renderBar();}}});
  replaceActions.push({label:"Abbrechen",action:null});
@@ -467,38 +615,65 @@ function editorStoreProgram(replaceOriginal,exitMode,activateNew){if(typeof loca
 
 function programWriteLocked(){return !!S.workout;}
 function showProgramWriteLocked(){showModal("Training läuft","Beende zuerst dein Training, um Programme zu bearbeiten, zu aktivieren, zu erstellen, zurückzusetzen oder ein Backup wiederherzustellen.",[{label:"OK",cls:"primary",action:null}]);}
-function archiveProgram(id){if(typeof localWriteBlocked==="function"&&localWriteBlocked())return false;
- if(programWriteLocked()){showProgramWriteLocked();return false;}var program=S.programs[id];if(!program||program.archived===true)return false;
- if(id===S.active){var replacement=Object.keys(S.programs).filter(function(other){return other!==id&&S.programs[other].archived!==true;})[0];if(!replacement){showModal("Archivieren nicht möglich","Mindestens ein aktives Programm muss außerhalb des Archivs bleiben.",[{label:"OK",cls:"primary",action:null}]);return false;}if(!setActive(replacement))return false;}
- program.archived=true;if(flushSave()===false)return false;renderLib();return true;
+function archiveProgram(id){
+ if(!S.programs[id]||S.programs[id].archived)return false;
+ return movePlanToCollection(id,'archive');
 }
-function unarchiveProgram(id){if(typeof localWriteBlocked==="function"&&localWriteBlocked())return false;if(programWriteLocked()){showProgramWriteLocked();return false;}var program=S.programs[id];if(!program||program.archived!==true)return false;delete program.archived;if(flushSave()===false)return false;renderArchive();return true;}
+function unarchiveProgram(id){
+ if(!S.programs[id]||!S.programs[id].archived)return false;
+ var organization=S.planCollections||emptyPlanCollections();
+ return movePlanToCollection(id,organization.assignments[id]||'own');
+}
 function createFollowupBlock(sourceId,libraryReady){if(typeof localWriteBlocked==="function"&&localWriteBlocked())return false;
  if(programWriteLocked()){showProgramWriteLocked();return null;}var source=S.programs[sourceId],sourceStore=S.store[sourceId];if(!source||source.archived===true||!sourceStore)return null;if(!programBlockComplete(source,sourceStore.logs,sourceStore.history,sourceStore.removedEx)){showModal("Block noch nicht abgeschlossen","Schließe zuerst alle vorgesehenen Einheiten dieses Blocks ab.",[{label:"OK",cls:"primary",action:null}]);return null;}
  if(!libraryReady&&Array.isArray(sourceStore.pendingReplacements)&&sourceStore.pendingReplacements.length&&typeof EXERCISE_LIBRARY!=="undefined"&&EXERCISE_LIBRARY===null){loadExerciseLibrary().then(function(){createFollowupBlock(sourceId,true);});return null;}
- syncStore();sourceStore=S.store[sourceId];var next=buildFollowupProgram(source,sourceStore,S.programs);while(S.programs[next.id])next.id=genId();if(Array.isArray(sourceStore.pendingReplacements)&&sourceStore.pendingReplacements.length){sourceStore.pendingReplacements=[];if(sourceId===S.active){S.pendingReplacements=[];refreshPostWorkoutReplacements();}}source.archived=true;S.programs[next.id]=next;S.store[next.id]=newStore(next);if(!setActive(next.id)){delete S.programs[next.id];delete S.store[next.id];delete source.archived;return null;}if(flushSave()===false)return null;
+ syncStore();
+ sourceStore=S.store[sourceId];
+ var previousActive=S.active,previousArchive=source.archived,previousPending=sourceStore.pendingReplacements;
+ var next=buildFollowupProgram(Object.assign({},source,{id:sourceId}),sourceStore,S.programs);
+ while(S.programs[next.id])next.id=genId();
+ if(previousPending&&previousPending.length){
+  sourceStore.pendingReplacements=[];
+  if(sourceId===S.active){S.pendingReplacements=[];refreshPostWorkoutReplacements();}
+ }
+ source.archived=true;S.programs[next.id]=next;S.store[next.id]=newStore(next);
+ if(!setActive(next.id)||flushSave()===false){
+  delete S.programs[next.id];delete S.store[next.id];
+  if(previousArchive===undefined)delete source.archived;else source.archived=previousArchive;
+  if(previousPending!==undefined)S.store[sourceId].pendingReplacements=previousPending;
+  S.active=previousActive;alias(S);refreshPostWorkoutReplacements();renderView();renderBar();
+  return null;
+ }
  var lib=document.getElementById("lib");if(lib&&lib.classList.contains("open"))closeLib(true);showModal("Folgeblock bereit","„"+esc(next.name)+"“ ist jetzt aktiv. Die empfohlenen Startgewichte basieren auf deinem letzten belastbaren Training; der abgeschlossene Block liegt im Archiv.",[{label:"Los geht's",cls:"primary",action:null}]);return next.id;
 }
+// Own plans and templates share one compact card structure.
+function planCardHtml(options){
+ var o=options;
+ return '<article class="plan-card'+(o.active?' is-active':'')+'"><div class="plan-card-head"><div><h3>'+esc(o.name)+'</h3>'+(o.subtitle?'<p class="plan-card-subtitle">'+esc(o.subtitle)+'</p>':'')+'</div>'+(o.menu||'')+'</div><div class="plan-card-meta">'+o.meta+'</div><div class="plan-card-actions">'+o.actions+'</div></article>';
+}
 function programItemHtml(id,p){
- var active=id===S.active,archived=p.archived===true,stores=S.store||{},store=stores[id]||{logs:{},history:[]},completed=typeof programBlockComplete==="function"&&programBlockComplete(p,store.logs,store.history,store.removedEx),locked=programWriteLocked(),lockedAttr=locked?' disabled title="Training läuft – zuerst beenden"':'',badge=completed?'<span class="statuspill complete">Abgeschlossen</span>':'',hasUpdated=typeof p.updatedAt==="number"&&isFinite(p.updatedAt)&&p.updatedAt>=0,hasCreated=typeof p.createdAt==="number"&&isFinite(p.createdAt)&&p.createdAt>=0,origin=p.origin==="satzkraft"?'<span class="programorigin">Offizielles Satzkraft-Programm</span>':'',meta='<div class="pm"><span>'+p.days.length+' '+(p.days.length===1?'Tag':'Tage')+' · '+p.weeks.length+' '+(p.weeks.length===1?'Woche':'Wochen')+'</span>'+origin+'</div>';
- if(archived)return'<div class="progitem archived"><div class="proghead"><div class="meta"><div class="pn">'+esc(p.name)+artSubtitleHtml(p.name,p.art)+'</div>'+meta+'</div>'+badge+'</div><div class="progactions"><button class="progtextaction" data-report-program="'+attr(id)+'">Auswertung ansehen</button><button class="progtextaction" data-unarchive="'+attr(id)+'"'+lockedAttr+'>Aus dem Archiv holen</button></div></div>';
- var artTeil=artSubtitleHtml(p.name,p.art);
- var pad2=function(n){return ('0'+n).slice(-2);};
- var kebab=(active||id!=="default")?'<button type="button" class="kebab progkebab" data-progmenu="'+attr(id)+'" aria-label="Weitere Aktionen für '+attr(p.name)+'">'+icon("more")+'</button>':'';
- if(active){
-  var areaChip=p.bereich?'<span class="chip">'+esc(p.bereich)+'</span>':'';
-  return '<div class="progitem active"><div class="progtopline"><span class="aktivpill">● Aktiv</span><span class="progweek">Woche '+pad2(S.week)+' / '+pad2(p.weeks.length)+'</span></div><div class="proghead"><div class="meta"><div class="pn">'+esc(p.name)+artTeil+'</div><div class="chiprow" style="margin-top:11px"><span class="chip">'+p.days.length+' '+(p.days.length===1?'Tag':'Tage')+'</span><span class="chip">'+p.weeks.length+' '+(p.weeks.length===1?'Woche':'Wochen')+'</span>'+areaChip+'</div>'+(origin?'<div class="pm" style="margin-top:8px">'+origin+'</div>':'')+'</div>'+badge+kebab+'</div><button class="smallbtn go progresume" id="libresume">'+icon("play")+' Fortsetzen</button><div class="progactions"><button class="progtextaction" data-edit="'+attr(id)+'"'+lockedAttr+'>Bearbeiten</button><button type="button" class="iconbtn sharebtn" id="proshare" aria-label="Programm teilen" title="Teilen">'+icon("share")+'</button>'+(completed?'<button class="progtextaction" data-followup="'+attr(id)+'"'+lockedAttr+'>Folgeblock starten</button>':'')+'<button class="progtextaction progarchiveaction" data-archive="'+attr(id)+'"'+lockedAttr+'>Archivieren</button></div></div>';
- }
- return '<div class="progitem"><div class="proghead"><div class="meta"><div class="pn">'+esc(p.name)+artTeil+'</div>'+meta+'</div>'+badge+kebab+'</div><div class="progactions"><button class="progtextaction" data-sel="'+attr(id)+'" aria-label="Programm '+attr(p.name)+' aktivieren"'+lockedAttr+'>Aktivieren</button><button class="progtextaction" data-edit="'+attr(id)+'"'+lockedAttr+'>Bearbeiten</button>'+(completed?'<button class="progtextaction" data-followup="'+attr(id)+'"'+lockedAttr+'>Folgeblock starten</button>':'')+'<button class="progtextaction progarchiveaction" data-archive="'+attr(id)+'"'+lockedAttr+'>Archivieren</button></div></div>';
+ var active=id===S.active,archived=p.archived===true,store=(S.store||{})[id]||{logs:{},history:[]},completed=typeof programBlockComplete==="function"&&programBlockComplete(p,store.logs,store.history,store.removedEx),lockedAttr=programWriteLocked()?' disabled title="Training läuft – zuerst beenden"':'';
+ var meta='<span>'+p.days.length+' '+(p.days.length===1?'Tag':'Tage')+' · '+p.weeks.length+' '+(p.weeks.length===1?'Woche':'Wochen')+'</span>';
+ if(active)meta+='<span class="plan-card-status">Aktiv · Woche '+S.week+'</span>';
+ if(completed)meta+='<span>Abgeschlossen</span>';
+ var collectionName=planCollectionName((S.planCollections||emptyPlanCollections()).assignments[id]);if(collectionName)meta+='<span class="plan-card-folder">'+esc(collectionName)+'</span>';
+ var actions='<button class="progtextaction plan-card-open" data-plan-preview="'+attr(id)+'">Ansehen</button>';
+ if(archived)actions+='<button class="progtextaction" data-report-program="'+attr(id)+'">Auswertung</button><button class="progtextaction plan-activate" data-unarchive="'+attr(id)+'"'+lockedAttr+'>Zu meinen Plänen</button>';
+ else actions+='<button class="progtextaction" data-edit="'+attr(id)+'"'+lockedAttr+'>Bearbeiten</button>'+(active?'<button class="progtextaction plan-activate" id="libresume" aria-label="Zum Training">Training '+icon('chevron-right')+'</button>':'<button class="progtextaction plan-activate" data-sel="'+attr(id)+'" aria-label="Programm '+attr(p.name)+' aktivieren"'+lockedAttr+'>Aktivieren</button>');
+ var menu='<button type="button" class="iconbtn" data-progmenu="'+attr(id)+'" aria-label="Weitere Aktionen für '+attr(p.name)+'">'+icon('more')+'</button>';
+ return planCardHtml({name:p.name,subtitle:artSubtitleText(p.name,p.art),meta:meta,actions:actions,menu:menu,active:active});
 }
 function showProgramMenu(id){
  var p=S.programs[id];if(!p)return;
- var btns=[];
+ if(p.archived){showPlanMove(id);return;}
+ var store=(S.store||{})[id]||{},completed=programBlockComplete(p,store.logs||{},store.history||[],store.removedEx),btns=[];
+ if(id===S.active)btns.push({label:icon('share')+' Programm teilen',cls:'menu',action:showShareModal});
+ if(completed)btns.push({label:'Folgeblock starten',cls:'menu',action:function(){createFollowupBlock(id);}});
+ btns.push({label:'Verschieben …',cls:'menu',action:function(){showPlanMove(id);}});
  if(id===S.active)btns.push({label:icon("undo")+' Fortschritt zurücksetzen',cls:"menu danger",action:function(){confirmReset();}});
  if(id!=="default")btns.push({label:icon("close")+' Programm löschen',cls:"menu danger",action:function(){confirmDeleteProgram(id);}});
- btns.push({label:"Abbrechen",action:null});
- if(btns.length===1)return;
- showModal(esc(p.name),"",btns);
+ btns.push({label:"Schließen",action:null});
+ showModal(esc(p.name),p.origin==='satzkraft'?'Satzkraft-Programm':'',btns);
 }
 function confirmDeleteProgram(id){
  if(programWriteLocked()){showProgramWriteLocked();return;}
@@ -514,4 +689,4 @@ function showShareModal(){
  ]);
 }
 var exerciseLibraryView="",exerciseLibraryQuery="",personalFormSourceId=null,personalReturnView="library",personalDraft=null;
-function exerciseSubviewHeader(eyebrow,title,backId){return '<div class="hdr"><div class="ohdr"><button type="button" class="iconbtn" id="'+backId+'" aria-label="Zurück">'+icon("chevron-left")+'</button><div class="ohdrmain"></div><button type="button" class="iconbtn" id="libclose" aria-label="Schließen">'+icon("close")+'</button></div><div class="heroeyebrow">'+esc(eyebrow)+'</div><h1 class="ptitle">'+esc(title)+'</h1></div>';}
+function exerciseSubviewHeader(eyebrow,title,backId){return pageHeaderHtml(title,{backId:backId})+'<p class="libnote">'+esc(eyebrow)+'</p>';}

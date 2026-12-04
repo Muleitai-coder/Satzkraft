@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Satzkraft trainings-block v2 – kanonischer Austausch",
+  "description": "Strukturvertrag für neue Programme. Zusätzlich prüft Satzkraft Kategorieverweise, fortlaufende Wochen, eindeutige Tageskennungen, aufsteigende Bereiche, Zeitlinien und persönliche Übungsidentitäten. Der Import unterstützt weiterhin dokumentierte ältere Schreibweisen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "name", "categories", "weeks", "days"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "_anleitung": {},
+    "format": { "const": "trainings-block" },
+    "version": { "const": 2 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 30, "pattern": "\\S" },
+    "description": { "$ref": "#/$defs/text200" },
+    "art": { "type": "string", "minLength": 1, "maxLength": 24, "pattern": "\\S" },
+    "bereich": { "enum": ["Ganzkörper", "Oberkörper", "Unterkörper", "Push", "Pull", "Beine", "Brust", "Rücken", "Schultern", "Arme", "Core", "Hybrid", "Calisthenics", "Cardio"] },
+    "code": { "type": "string", "pattern": "^[A-Za-z0-9_-]{4,24}$" },
+    "revision": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+    "settings": { "$ref": "#/$defs/settings" },
+    "categories": {
+      "type": "object", "minProperties": 1, "maxProperties": 20,
+      "propertyNames": { "$ref": "#/$defs/categoryKey" },
+      "additionalProperties": { "$ref": "#/$defs/category" }
+    },
+    "weeks": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/week" } },
+    "days": { "type": "array", "minItems": 1, "maxItems": 7, "items": { "$ref": "#/$defs/day" } }
+  },
+  "$defs": {
+    "text200": { "type": "string", "maxLength": 200 },
+    "name80": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "\\S" },
+    "label30": { "type": "string", "minLength": 1, "maxLength": 30, "pattern": "\\S" },
+    "categoryKey": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$", "not": { "enum": ["__proto__", "constructor", "prototype"] } },
+    "sets": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "phase": { "enum": ["aufbau", "intensiv", "deload"] },
+    "range": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1, "maximum": 9999 } },
+    "categoryRange": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1, "maximum": 100 } },
+    "weightConvention": { "enum": ["unspecified", "total", "per_dumbbell", "device"] },
+    "settings": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "progressionSystem": { "const": "double_progression" },
+        "deloadMultiplier": { "type": "number", "minimum": 0.1, "maximum": 1 },
+        "postDeloadReturnMultiplier": { "type": "number", "minimum": 0.1, "maximum": 1 },
+        "requireAllSetsForIncrease": { "type": "boolean" },
+        "allowAutoDecrease": { "type": "boolean" }
+      }
+    },
+    "category": {
+      "type": "object", "additionalProperties": false, "required": ["label", "color", "rest"],
+      "properties": {
+        "label": { "$ref": "#/$defs/label30" },
+        "color": { "enum": ["amber", "emerald", "violet", "sky", "orange", "rose", "slate"] },
+        "rest": { "type": "integer", "minimum": 15, "maximum": 600 },
+        "reps": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "aufbau": { "$ref": "#/$defs/categoryRange" }, "intensiv": { "$ref": "#/$defs/categoryRange" }, "deload": { "$ref": "#/$defs/categoryRange" } }
+        }
+      }
+    },
+    "week": {
+      "type": "object", "additionalProperties": false, "required": ["n", "phase", "label", "sets"],
+      "properties": {
+        "n": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "phase": { "$ref": "#/$defs/phase" }, "label": { "$ref": "#/$defs/label30" },
+        "rir": { "type": "string", "maxLength": 12 }, "note": { "$ref": "#/$defs/text200" },
+        "sets": { "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/categoryKey" }, "additionalProperties": { "$ref": "#/$defs/sets" } }
+      }
+    },
+    "timed": {
+      "type": "object", "additionalProperties": false, "required": ["name", "seconds"],
+      "properties": { "name": { "$ref": "#/$defs/name80" }, "seconds": { "type": "integer", "minimum": 15, "maximum": 180 } }
+    },
+    "timedBlock": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/timed" } },
+    "day": {
+      "type": "object", "additionalProperties": false, "required": ["key", "weekday", "exercises"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,12}$" },
+        "weekday": { "enum": ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"] },
+        "title": { "type": "string", "maxLength": 60 },
+        "warmup": { "$ref": "#/$defs/timedBlock" }, "cooldown": { "$ref": "#/$defs/timedBlock" },
+        "exercises": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "$ref": "#/$defs/exercise" } }
+      }
+    },
+    "definition": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "type", "perSide", "weightConvention", "equipment", "technique"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^custom_[a-z0-9_]{3,70}$" }, "name": { "$ref": "#/$defs/name80" },
+        "type": { "enum": ["weight", "added_weight", "bodyweight", "seconds", "weighted_seconds"] },
+        "perSide": { "type": "boolean" }, "weightConvention": { "$ref": "#/$defs/weightConvention" },
+        "equipment": { "type": "string", "maxLength": 80 }, "technique": { "type": "string", "maxLength": 500 },
+        "archived": { "type": "boolean" }
+      },
+      "allOf": [{ "if": { "properties": { "type": { "enum": ["bodyweight", "seconds"] } }, "required": ["type"] }, "then": { "properties": { "weightConvention": { "const": "unspecified" } } } }]
+    },
+    "exercise": {
+      "type": "object", "additionalProperties": false, "required": ["name", "category"],
+      "properties": {
+        "name": { "$ref": "#/$defs/name80" }, "category": { "$ref": "#/$defs/categoryKey" },
+        "sets": { "$ref": "#/$defs/sets" }, "reps": { "$ref": "#/$defs/range" },
+        "weighted": { "type": "boolean" }, "bodyweight": { "type": "boolean" }, "perSide": { "type": "boolean" },
+        "increment": { "type": "number", "minimum": 0.1, "maximum": 100 }, "startWeight": { "type": "number", "minimum": 0, "maximum": 2000 },
+        "unit": { "enum": ["reps", "seconds"] }, "timerMode": { "enum": ["target", "max"] },
+        "progressionMode": { "enum": ["weight", "added_weight", "reps", "seconds", "progression", "none"] },
+        "en": { "$ref": "#/$defs/text200" }, "cue": { "$ref": "#/$defs/text200" }, "video": { "$ref": "#/$defs/text200" },
+        "garmin": { "$ref": "#/$defs/text200" }, "proxy": { "$ref": "#/$defs/text200" }, "target": { "$ref": "#/$defs/text200" },
+        "exerciseId": { "type": "string", "pattern": "^[a-z][a-z0-9_]{2,79}$" },
+        "exerciseDefinition": { "$ref": "#/$defs/definition" }, "weightConvention": { "$ref": "#/$defs/weightConvention" },
+        "fromWeek": { "type": "integer", "minimum": 1, "maximum": 16 }, "untilWeek": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "prevId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,12}_[0-9]+$" }
+      },
+      "allOf": [
+        { "if": { "required": ["weighted"], "properties": { "weighted": { "const": true } } }, "then": { "required": ["increment", "startWeight"] }, "else": { "not": { "anyOf": [{ "required": ["increment"] }, { "required": ["startWeight"] }] } } },
+        { "if": { "required": ["bodyweight"], "properties": { "bodyweight": { "const": true } } }, "then": { "required": ["weighted"], "properties": { "weighted": { "const": true } } } },
+        { "if": { "required": ["timerMode"] }, "then": { "required": ["unit"], "properties": { "unit": { "const": "seconds" } } } },
+        { "if": { "required": ["unit"], "properties": { "unit": { "const": "seconds" } } }, "then": { "properties": { "reps": { "items": { "maximum": 5999 } } } } },
+        { "if": { "required": ["exerciseDefinition"] }, "then": { "required": ["exerciseId"] } }
+      ]
+    }
+  }
+}

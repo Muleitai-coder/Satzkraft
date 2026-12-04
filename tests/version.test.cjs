@@ -14,11 +14,12 @@ test('shows one app version and uses it for the service-worker cache', () => {
   const match = html.match(/var APP_VERSION="([^"]+)"/);
   assert.ok(match, 'APP_VERSION fehlt');
   const version = match[1];
-  assert.match(html, /class="[^"]*appversion[^"]*"/);
-  assert.match(html, /class="[^"]*versionfoot[^"]*"/);
+  assert.match(html, /data-settings-page="about"/, 'Über Satzkraft fehlt in den Einstellungen');
+  assert.match(html, /data-settings-page="versions"/, 'Versionsübersicht fehlt unter Über Satzkraft');
+  assert.match(html, /App-Version v'\+esc\(APP_VERSION\)/, 'Die Einstellungen müssen die zentrale App-Version verwenden');
   assert.match(html, /function showVersionInfo\(\)/);
   assert.match(html, /function versionHistoryHtml\(\)/);
-  assert.match(html, /Aktuelle stabile Version/);
+  assert.match(html, /Aktuelle App-Version/);
   const documentedVersions = [...changelog.matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)].map(item => item[1]);
   for (const documentedVersion of documentedVersions) {
     assert.ok(html.includes(`version:"v${documentedVersion}"`), `v${documentedVersion} fehlt in der App-Historie`);
@@ -27,7 +28,8 @@ test('shows one app version and uses it for the service-worker cache', () => {
   assert.match(html, /version:"Vor v0\.14\.1"/);
   assert.doesNotMatch(html, /<h1>Programme<\/h1>[^\n]*<span class="appversion"/);
   assert.match(html, /Entwickelt von Christian Woyack/);
-  assert.match(html, /document\.title="Satzkraft · v"\+APP_VERSION/);
+  assert.match(html, /<title>Satzkraft · Berlin Neon<\/title>/);
+  assert.doesNotMatch(html, /Satzkraft · Berlin Neon · Vorschau/);
   assert.ok(sw.includes(`satzkraft-v${version}`), 'Cache-Version stimmt nicht mit APP_VERSION überein');
   assert.ok(changelog.includes(`## [${version}]`), 'Aktuelle Version fehlt in CHANGELOG.md');
   assert.ok(briefing.includes(`v${version}`), 'Aktuelle Version fehlt in BRIEFING-CODEX.md');

@@ -4,7 +4,7 @@ const { test, expect } = require('@playwright/test');
 
 const APP_STATE_KEY = 'cali-plan-v3';
 const THEME_KEY = 'training-theme-v1';
-const REDESIGN_NOTICE_KEY = 'satzkraft-design-update-v1';
+const REDESIGN_NOTICE_KEY = 'satzkraft-berlin-neon-uebernahme-v1';
 const BACKUP_META_KEY = 'satzkraft-backup-meta-v1';
 const {clone,reportState,compactWorkoutState,openWithPersistedState}=require('./helpers/workout-fixtures.cjs');
 
@@ -105,7 +105,7 @@ async function openWithState(page, state, options = {}) {
 }
 
 async function openPrograms(page) {
-  await page.locator('#libbtn').click();
+  await page.locator('#app [data-app-section="plans"]').click();
   await expect(page.locator('#lib.open')).toBeVisible();
 }
 
@@ -124,7 +124,7 @@ async function openFirstExerciseInEditor(page) {
 
 async function openActiveProgramInEditor(page) {
   await openPrograms(page);
-  await page.locator('#lib .progitem.active [data-edit]').click();
+  await page.locator('#lib .plan-card.is-active [data-edit]').click();
   await expect(page.locator('#lib h1')).toHaveText('Programm bearbeiten');
 }
 
@@ -216,7 +216,7 @@ test.describe('1 · Texte & Kommunikation', () => {
     await expect(page.locator('#bar #cancelcorrection')).toHaveText(
       'Abbrechen'
     );
-    await expect(page.locator('#card-A_0 .editnote')).toHaveCount(0);
+    await expect(page.locator('#card-A_0 .editnote:visible')).toHaveCount(0);
 
     await page.locator('#rep-A_0-0').fill('9');
     await page.locator('#cancelcorrection').click();
@@ -412,7 +412,7 @@ test.describe('1 · Texte & Kommunikation', () => {
     const options = page.locator('#exerciseautocomplete-0-0 [role="option"]');
     await expect(options).toHaveCount(6);
     const optionNames = await options
-      .locator('span')
+      .locator('.choice-option-label')
       .evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()));
     expect(new Set(optionNames).size).toBe(optionNames.length);
 
@@ -449,7 +449,7 @@ test.describe('1 · Texte & Kommunikation', () => {
       page.locator(
         '#lib [data-ed-field="exerciseType"][data-ed-day="0"][data-ed-ex="0"]'
       )
-    ).toHaveValue('weight');
+    ).toHaveJSProperty('value','weight');
   });
 
   test('TXT-24/P0: Tauschmodal trennt Aktion, Konsequenz und Vorschläge', async ({
@@ -783,12 +783,19 @@ test.describe('2 · UI/UX-Klarheit & Visual Regression', () => {
       input.value = '12:99';
       input.dispatchEvent(new InputEvent('input', { bubbles: true }));
     });
-    await expect(timeInput).toHaveValue('12:59');
+    await expect(timeInput).toHaveValue('12:99');
+    await expect(timeInput).toHaveAttribute('aria-invalid', 'true');
     await timeInput.evaluate((input) => {
       input.value = '999999';
       input.dispatchEvent(new InputEvent('input', { bubbles: true }));
     });
-    await expect(timeInput).toHaveValue('99:59');
+    await expect(timeInput).toHaveValue('999999');
+    await expect(timeInput).toHaveAttribute('aria-invalid', 'true');
+    await timeInput.fill('');
+    await timeInput.pressSequentially('130');
+    await timeInput.press('Enter');
+    await expect(timeInput).not.toHaveAttribute('aria-invalid', 'true');
+    expect(await page.evaluate(() => S.logs['1|A|carry'].sets[0].reps)).toBe('90');
   });
 
   test('VIS-24c/P0: Wiederholungen und Gewicht bleiben bei 320 px in einer Zeile', async ({
@@ -1174,7 +1181,7 @@ test.describe('3 · Redundanz-Check', () => {
     await expect(page.locator('#app .legend')).toHaveCount(0);
   });
 
-  test('RED-06/P1: Erstellen-Kacheln führen direkt und ohne alten Zwischen-Hub', async ({
+  test('RED-06/P1: Programme führen direkt zur Einrichtung und manuellen Erstellung', async ({
     page,
   }) => {
     const errors = [];
@@ -1189,28 +1196,26 @@ test.describe('3 · Redundanz-Check', () => {
     await expect.poll(() => page.evaluate(() => localStorage.getItem('satzkraft-coach-prefs'))).toBeNull();
     await openPrograms(page);
 
-    const tiles = page.locator('#lib .createtile');
-    await expect(tiles).toHaveCount(3);
-    await expect(tiles.locator('b')).toHaveText([
-      'Import',
-      'Manuell',
-      'ChatGPT & Co.',
-    ]);
+    await expect(page.locator('#externalaibtn')).toHaveText('Eigenen Plan übernehmen');
+    await expect(page.locator('#lib .createtile')).toHaveCount(0);
     await expect(page.locator('#lib .tplcard')).toHaveCount(4);
-    const ids = await tiles.evaluateAll((nodes) => nodes.map((node) => node.id));
+    const actions = page.locator('#externalaibtn, #importbtn, #manualcreate');
+    const ids = await actions.evaluateAll(nodes => nodes.map(node => node.id));
+    expect(ids).toHaveLength(3);
     expect(new Set(ids).size).toBe(ids.length);
 
     await page.locator('#manualcreate').click();
     await expect(page.locator('#lib h1')).toHaveText('Manuell erstellen');
     await page.locator('#createhubback').click();
-    await expect(page.locator('#lib h1')).toHaveText('Deine Bibliothek');
+    await expect(page.locator('#lib h1')).toHaveText('Deine Programme');
     await expect(page.locator('#lib .createchoice')).toHaveCount(0);
     await expect(page.locator('#coachbtn')).toHaveCount(0);
 
     await page.locator('#externalaibtn').click();
-    await expect(page.locator('#lib h1')).toHaveText('Mit ChatGPT & Co.');
+    await expect(page.locator('#lib h1')).toHaveText('Deinen Plan einrichten');
+    await expect(page.locator('[data-ai-mode]')).toHaveCount(2);
     await page.locator('#subclose').click();
-    await expect(page.locator('#lib h1')).toHaveText('Deine Bibliothek');
+    await expect(page.locator('#lib h1')).toHaveText('Deine Programme');
     expect(errors).toEqual([]);
     expect(apiRequests).toEqual([]);
   });
@@ -1366,7 +1371,7 @@ test.describe('4 · Regression & Kernfunktion', () => {
       await expect(page.locator('#lib .calibrationguide')).toHaveCount(0);
 
       await page.locator('#importpreviewback').click();
-      await expect(page.locator('#lib h1')).toHaveText('Deine Bibliothek');
+      await expect(page.locator('#lib h1')).toHaveText('Deine Programme');
       await expect(page.locator('#lib [data-library-index]')).toHaveCount(4);
     }
   });
@@ -1608,6 +1613,159 @@ test.describe('4 · Regression & Kernfunktion', () => {
     expect(reloaded.sessions[0].complete).toBe(false);
   });
 
+  test('Training · Wochenwahl, Fokusrückkehr und Schriftrollen bei 320 px', async ({ page }) => {
+    const state = weightedRepWorkoutState();
+    const program = state.programs[state.active], day = program.days[0];
+    program.weeks.push({ ...program.weeks[1], n: 3 });
+    day.wu = [{ name: 'Armkreisen', sec: 60 }, { name: 'Kniebeugen', sec: 60 }];
+    day.cd = [{ name: 'Dehnen', sec: 60 }];
+    day.ex.push({ ...day.ex[0], id: 'press2', name: 'Zweite Übung' });
+    await page.setViewportSize({ width: 320, height: 844 });
+    await openWithState(page, state, { theme: 'light' });
+
+    const rail = page.getByRole('group', { name: 'Trainingswoche auswählen' });
+    const weeks = rail.locator('[data-week]');
+    const current = rail.locator('[aria-current="step"]');
+    await expect(weeks).toHaveCount(3);
+    await expect(rail.getByRole('combobox')).toHaveCount(0);
+    await expect(current).toHaveAccessibleName(/Woche 1 von 3/);
+    await weeks.nth(1).click();
+    await expect(current).toHaveAttribute('data-week', '2');
+    await current.press('ArrowRight');
+    await expect(current).toBeFocused();
+    await expect(current).toHaveAccessibleName(/Woche 3 von 3/);
+    await expect(page.locator('.week-preview-hint')).toHaveCount(0);
+    await expect(page.locator('#startw')).toBeEnabled();
+    await current.press('Home');
+    await expect(current).toHaveAccessibleName(/Woche 1 von 3/);
+    await expect(page.locator('#startw')).toBeVisible();
+    await expect(rail.locator('#prev')).toBeDisabled();
+    await rail.locator('#next').press('Enter');
+    await rail.locator('#prev').press('Enter');
+    await expect(current).toBeFocused();
+    const dayButton = page.locator('#app .wday.train').first();
+    await expect(dayButton).toHaveAccessibleName(/Montag.*offen/);
+    for (const control of [dayButton, rail.locator('#prev'), rail.locator('#next')]) {
+      const area = await control.boundingBox();
+      expect(area.width).toBeGreaterThanOrEqual(44);
+      expect(area.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(page.locator('#cdbtn')).toContainText('1 Übung ·');
+    const card = page.locator('#card-press');
+    await card.focus();
+    await page.keyboard.press('Enter');
+    const collapse = card.getByRole('button', { name: 'Beinpresse einklappen' });
+    await expect(collapse).toBeFocused();
+    await expect(card.locator('.slbl').first()).toHaveCSS('font-size', '12px');
+    await expect(card.locator('.stp').first()).toHaveAccessibleName(/Beinpresse.*Satz 1.*verringern/);
+    await collapse.press('Enter');
+    await expect(card).toBeFocused();
+
+    await page.locator('#wubtn').focus();
+    await page.keyboard.press('Enter');
+    const next = page.locator('#wucdskip');
+    await expect(next).toBeFocused();
+    await next.press('Enter');
+    await expect(next).toBeFocused();
+    await expect(page.locator('#wucd [role=status]')).toHaveText('Kniebeugen');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#wubtn')).toBeFocused();
+
+    await card.click();
+    await card.locator('[data-exmenu]').click();
+    await page.locator('#modal').getByRole('button', { name: /neu ordnen/ }).click();
+    const grip = page.locator('#modal').getByRole('button', { name: /Zweite Übung.*verschieben/ });
+    await grip.focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(grip).toBeFocused();
+    await expect(grip).toHaveAttribute('data-ro', '0');
+    await page.keyboard.press('ArrowDown');
+    await expect(grip).toBeFocused();
+    await expect(grip).toHaveAttribute('data-ro', '1');
+  });
+
+  test('Training · freie Wochenwahl warnt beim Vorziehen und lässt frühere Sätze nachholen', async ({ page }) => {
+    const state = weightedRepWorkoutState();
+    const program = state.programs[state.active], store = state.store[state.active];
+    program.weeks = Array.from({ length: 8 }, (_, i) => ({ ...program.weeks[0], n: i + 1 }));
+    store.logs['1|A|press'] = { sets: [{ reps: '9', weight: '25' }] };
+    await openWithPersistedState(page, state);
+
+    const rail = page.getByRole('group', { name: 'Trainingswoche auswählen' });
+    const start = page.getByRole('button', { name: 'Training starten', exact: true });
+    const modal = page.locator('#modal');
+    const readTraining = () => page.evaluate(() => ({
+      logs: window.S.logs, history: window.S.history, workout: window.S.workout
+    }));
+    await rail.getByRole('button', { name: /Woche 6 von 8/ }).click();
+    await expect(page.locator('.week-preview-hint')).toHaveCount(0);
+    await expect(modal).toBeHidden();
+    const before = await readTraining();
+    await start.click();
+    await expect(modal.locator('.mtitle')).toHaveText('Offene Sätze überspringen?');
+    await expect(modal.locator('.mmsg')).toContainText(/9 Sätze in 5 Trainingseinheiten/);
+    await modal.getByRole('button', { name: 'Zur Auswahl' }).click();
+    await expect(start).toBeFocused();
+    expect(await readTraining()).toEqual(before);
+
+    await start.click();
+    await modal.getByRole('button', { name: 'Trotzdem starten' }).click();
+    await expect(rail).toBeHidden();
+    const active = await readTraining();
+    expect(active.workout).toMatchObject({ week: 6, day: 'A', running: true });
+    expect(active.logs['1|A|press']).toEqual(before.logs['1|A|press']);
+    expect(active.history).toEqual(before.history);
+    await page.locator('#rep-press-0').fill('7');
+    await page.locator('#wt-press-0').fill('35');
+    await page.locator('#wt-press-0').press('Tab');
+    await page.locator('#stopw').click();
+    await modal.getByRole('button', { name: 'Speichern & später fortsetzen' }).click();
+    await expect(page.locator('#startw')).toHaveText('Training fortsetzen');
+    const saved = await readTraining();
+    expect(saved.history).toHaveLength(1);
+    expect(saved.history[0]).toMatchObject({ week: 6, day: 'A', complete: false });
+    expect(saved.logs['6|A|press'].sets[0]).toMatchObject({ reps: '7', weight: '35' });
+
+    await rail.getByRole('button', { name: /Woche 1 von 8/ }).click();
+    await start.click();
+    await expect(modal).toBeHidden();
+    await expect(page.locator('#rep-press-0')).toHaveValue('9');
+    const catchingUp = await readTraining();
+    expect(catchingUp.workout).toMatchObject({ week: 1, day: 'A' });
+    expect(catchingUp.logs['6|A|press']).toEqual(saved.logs['6|A|press']);
+    expect(catchingUp.history).toEqual(saved.history);
+  });
+
+  test('Training · Verlauf, Scheibenrechner und Beschriftung beim Übungstausch', async ({ page }) => {
+    const state = weightedRepHistoryWorkoutState();
+    const store = state.store[state.active], dayKey = store.day;
+    store.logs['1|' + dayKey + '|press'].sets = [{ reps: '8', weight: '25' }, { reps: '9', weight: '27.5' }];
+    await openWithState(page, state);
+    const card = page.locator('#card-press'), modal = page.locator('#modal');
+    await card.click();
+    await card.locator('[data-hist]').click();
+    await expect(modal).toContainText('9×27,5');
+    await expect(modal).toContainText('447,5 kg');
+    await expect(modal.locator('.hwl').first()).toHaveCSS('font-size', '12px');
+    await modal.getByRole('button', { name: 'Schließen' }).click();
+    await card.locator('[data-exmenu]').click();
+    await modal.getByRole('button', { name: /Scheibenrechner/ }).click();
+    await expect(modal.locator('.platelabel')).toHaveCSS('font-size', '14px');
+    await expect(modal.locator('.platechoices button').first()).toHaveCSS('font-size', '17px');
+    await modal.getByRole('button', { name: 'Fertig' }).click();
+    await card.locator('[data-exmenu]').click();
+    await modal.getByRole('button', { name: /Übung ersetzen/ }).click();
+    const input = modal.getByRole('textbox', { name: 'Ersatzübung', exact: true });
+    await expect(input).toHaveAccessibleDescription(/Datenbanktreffer/);
+    await expect(modal.getByText('Ersatzübung', { exact: true })).toHaveCSS('font-size', '14px');
+    await expect(modal.locator('#swap-entry-hint')).toHaveCSS('line-height', '20px');
+    await modal.getByRole('button', { name: 'Abbrechen' }).click();
+    await page.locator('#startw').click();
+    await page.locator('#stopw').click();
+    await modal.getByRole('button', { name: /Training verwerfen/ }).click();
+    await expect(modal).toContainText('Deine gespeicherten Übungsnotizen und frühere Trainings bleiben erhalten.');
+  });
+
   test('FUN-O1-04/P0: v0.22-Backup bleibt vollständig und Woche 8 trainierbar', async ({
     page,
   }) => {
@@ -1619,11 +1777,11 @@ test.describe('4 · Regression & Kernfunktion', () => {
       })
     );
 
-    await expect(page.locator('[data-week="1"]')).toHaveAttribute(
+    await expect(page.locator('#app .rail [data-week="1"]')).toHaveAttribute(
       'aria-label',
       /100 % abgeschlossen/
     );
-    await expect(page.locator('[data-week="7"]')).toHaveAttribute(
+    await expect(page.locator('#app .rail [data-week="7"]')).toHaveAttribute(
       'aria-label',
       /100 % abgeschlossen/
     );
@@ -1653,20 +1811,24 @@ test.describe('4 · Regression & Kernfunktion', () => {
     expect(errors).toEqual([]);
   });
 
-  test('UPD-01/P0: Bestandsnutzer sehen den Design-Update-Hinweis genau einmal', async ({
+  test('UPD-01/P0: Berlin Neon übernimmt aktiven Plan und Satzwerte und meldet das einmal', async ({
     page,
   }) => {
-    await openWithState(page, reportState(), { updateNotice: true });
+    const state = reportState();
+    const program = state.programs[state.active], store = state.store[state.active];
+    await openWithPersistedState(page, state, { updateNotice: true });
 
     const modal = page.locator('#modal');
     await expect(modal).toBeVisible();
-    await expect(modal.locator('.mtitle')).toContainText('neues Design');
-    await expect(modal.locator('.updatelist li')).toHaveCount(4);
+    await expect(modal.locator('.mtitle')).toHaveText('Dein Trainingsstand ist bereit');
+    await expect(modal).toContainText(program.name);
+    await expect(modal).toContainText('Woche ' + store.week);
+    await expect(modal).toContainText(String(store.history.length) + ' Workouts');
     await expect(
       modal.getByRole('button', { name: 'Alle Neuerungen ansehen' })
     ).toBeVisible();
 
-    await modal.getByRole('button', { name: 'Alles klar' }).click();
+    await modal.getByRole('button', { name: 'Weiter zum Plan' }).click();
     await expect(modal).toBeHidden();
     expect(
       await page.evaluate(
@@ -1674,6 +1836,16 @@ test.describe('4 · Regression & Kernfunktion', () => {
         REDESIGN_NOTICE_KEY
       )
     ).toBe('1');
+    await page.reload();
+    await expect(page.locator('#app .ptitle')).toContainText(program.name);
+    await expect.poll(() => page.evaluate(() => localWriterState)).toBe('owner');
+    await expect(modal).toBeHidden();
+    const loaded = await page.evaluate(() => ({
+      plan: S.active, day: S.day, week: S.week,
+      targets: S.tg, logs: S.logs, history: S.history
+    }));
+    expect(loaded).toEqual({ plan: state.active, day: store.day, week: store.week,
+      targets: store.tg, logs: store.logs, history: store.history });
   });
 
   test('UPD-02/P0: Neuinstallation startet ohne Design-Update-Hinweis', async ({
@@ -1682,12 +1854,32 @@ test.describe('4 · Regression & Kernfunktion', () => {
     await page.goto('/index.html');
     await expect(page.locator('#app .ptitle')).toBeVisible();
     await expect(page.locator('#modal')).toBeHidden();
+    await expect(page.locator('#welcome-title')).toBeVisible();
+    await page.locator('#setupskip').click();
     expect(
       await page.evaluate(
         (key) => localStorage.getItem(key),
         REDESIGN_NOTICE_KEY
       )
     ).toBe('1');
+  });
+
+  test('UPD-03/P0: Eine offene Trainingseinheit bleibt beim Wechsel zugänglich', async ({page}) => {
+    const state = reportState((_state, _program, store) => {
+      const start = Date.now() - 300000;
+      store.workout = {week:store.week, day:store.day, firstStart:start, startedAt:start,
+        accrued:300, running:false, mode:'fresh'};
+    });
+    await openWithPersistedState(page, state, {updateNotice:true});
+    await expect.poll(() => page.evaluate(() => localWriterState)).toBe('owner');
+    await expect(page.locator('body')).toHaveClass(/training/);
+    await expect(page.locator('#modal')).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem(REDESIGN_NOTICE_KEY))).toBeNull();
+    const saved = state.store[state.active];
+    expect(await page.evaluate(() => ({week:S.workout.week, day:S.workout.day,
+      accrued:S.workout.accrued, firstStart:S.workout.firstStart}))).toEqual({
+      week:saved.week, day:saved.day, accrued:300, firstStart:saved.workout.firstStart
+    });
   });
 });
 
@@ -1727,7 +1919,7 @@ test('REG-29/P1: Übungszuordnung bleibt im Editor, v2-Export und Backup erhalte
   if (await acceptLibrary.isVisible()) await acceptLibrary.click();
   expect(await page.evaluate(() => editorDraft.days[0].exercises[0].exerciseId)).toBe('barbell_back_squat');
   await page.locator('#edsavecopy').click();
-  await expect(page.locator('#lib h1')).toHaveText('Deine Bibliothek');
+  await expect(page.locator('#lib h1')).toHaveText('Deine Programme');
   expect(await page.evaluate(() => JSON.stringify(S.store).includes('exerciseId'))).toBe(false);
   expect(await page.evaluate(value => JSON.stringify(S.store[S.active]) === JSON.stringify(JSON.parse(value)[S.active]), before)).toBe(true);
   const copied = await page.evaluate(() => Object.values(S.programs).find(program => program.name.includes('(Kopie)')));
@@ -1865,7 +2057,8 @@ test('REG-30/P0: persönliche Übung, historische Erfassung, Backup und mobile D
  await expect.poll(()=>page.evaluate(()=>localWriterState)).toBe('owner');
  await openPrograms(page);await page.locator('#exercisesbtn').click();await page.locator('#personalnew').click();
  await page.locator('#personal-name').fill('Meine Testbank');
- await page.locator('#personal-weightConvention').selectOption('per_dumbbell');
+ await page.getByRole('combobox',{name:'Gewicht bedeutet',exact:true}).click();
+ await page.getByRole('option',{name:'Gewicht pro Hantel',exact:true}).click();
  await page.locator('#personal-equipment').fill('Testhanteln');
  await page.locator('#personal-technique').fill('Ruhig absenken.');
  await page.locator('#personalsave').click();await expect(page.locator('#lib h1')).toHaveText('Meine Testbank');
@@ -1913,4 +2106,46 @@ test('REG-30/P0: persönliche Übung, historische Erfassung, Backup und mobile D
  await page.screenshot({path:testInfo.outputPath('screens/C3-detail-desktop.png')});
  await page.locator('#libclose').focus();await page.keyboard.press('Enter');await expect(page.locator('#lib')).not.toHaveClass(/open/);expect(errors).toEqual([]);
 });
+});
+
+
+test('REG-33/P0: kompakte Übungsbibliothek öffnet ohne Tastaturfokus und hält die Suche stabil', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 402, height: 780 });
+  await openWithPersistedState(page, compactWorkoutState(1));
+  await expect.poll(() => page.evaluate(() => localWriterState)).toBe('owner');
+  await openPrograms(page);
+  await page.locator('#exercisesbtn').click();
+  await expect(page.locator('#exercisesback')).toBeFocused();
+  await expect(page.locator('.exercise-library-row').first()).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Übungen suchen' });
+  expect(await search.evaluate(input => parseFloat(getComputedStyle(input).fontSize))).toBeGreaterThanOrEqual(16);
+  for (const width of [320, 402]) {
+    await page.setViewportSize({ width, height: 780 });
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const layout = await page.evaluate(() => {
+        const row = document.querySelector('.exercise-library-row').getBoundingClientRect();
+        return { overflow: document.getElementById('lib').scrollWidth > innerWidth, rowHeight: row.height };
+      });
+      expect(layout.overflow).toBe(false);
+      expect(layout.rowHeight).toBeGreaterThanOrEqual(44);
+      expect(layout.rowHeight).toBeLessThanOrEqual(84);
+      await page.screenshot({ path: testInfo.outputPath('exercise-library-' + width + '-' + theme + '.png') });
+    }
+  }
+  const originalInput = await search.elementHandle();
+  await search.fill('Kniebeuge');
+  await expect(search).toBeFocused();
+  expect(await originalInput.evaluate(input => input === document.getElementById('exercisessearch'))).toBe(true);
+  await expect(page.locator('.exercise-library-row').first()).toContainText('Kniebeuge');
+  await search.fill('KeinTrefferFuerDieseUebung');
+  await expect(page.locator('#exercise-library-results')).toContainText('Keine passende Übung');
+  await expect(page.locator('#personalnew')).toBeEnabled();
+  await search.fill('Kniebeuge');
+  const firstName = await page.locator('.exercise-library-name').first().textContent();
+  await page.locator('.exercise-library-row').first().click();
+  await expect(page.locator('#lib h1')).toHaveText(firstName);
+  await page.locator('#exercisedetailback').click();
+  await expect(search).toHaveValue('Kniebeuge');
+  await expect(search).not.toBeFocused();
 });

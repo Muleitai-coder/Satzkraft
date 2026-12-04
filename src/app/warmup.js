@@ -1,4 +1,4 @@
-// ---------- Warm-up & Cool-down (zeitbasiert, Whitelist) ----------
+// ---------- Warm-up & Cool-down (freie Namen, optionale Vorschläge) ----------
 var WUCD_LIB={
  warmup:["Armkreisen","Schulterkreisen mit Band","Band Pull-Aparts","Cat-Cow","World's Greatest Stretch","H\u00fcftkreisen","Beinpendeln","Ausfallschritte dynamisch","Kniebeugen ohne Gewicht","Glute Bridges","Hampelm\u00e4nner","Seilspringen","Rumpfrotation stehend","Handgelenkkreisen","Nackenmobilisation","Schulterblatt-Liegest\u00fctze","Thorakale Rotation im Vierf\u00fc\u00dfler","Fersenheben","Marschieren auf der Stelle","Inchworm"],
  cooldown:["Brustdehnung T\u00fcrrahmen","Schulterdehnung \u00fcber Kreuz","Trizepsdehnung \u00fcber Kopf","Lat-Dehnung am Rack","Kindhaltung","Kobra-Dehnung","H\u00fcftbeuger-Dehnung im Ausfallschritt","Taubenhaltung","Beinr\u00fcckseiten-Dehnung","Quadrizeps-Dehnung stehend","Wadendehnung an der Wand","Ges\u00e4\u00dfdehnung liegend (Figur 4)","Unterarmdehnung","Tiefe Hocke halten"]
@@ -6,12 +6,12 @@ var WUCD_LIB={
 var WUCD_SET={};WUCD_LIB.warmup.concat(WUCD_LIB.cooldown).forEach(function(n){WUCD_SET[n]=1;});
 ANLEITUNG.erlaubte_werte.warmup_uebungen=WUCD_LIB.warmup;
 ANLEITUNG.erlaubte_werte.cooldown_uebungen=WUCD_LIB.cooldown;
-ANLEITUNG.warmup_cooldown="OPTIONAL pro Tag: warmup:[{name,seconds}] und cooldown:[{name,seconds}]. Rein zeitbasiert (seconds 15-180), max 8 Eintraege je Block. 'name' MUSS exakt aus erlaubte_werte.warmup_uebungen bzw. cooldown_uebungen stammen, sonst wird das Programm mit einer konkreten Fehlermeldung abgelehnt.";
+ANLEITUNG.warmup_cooldown="OPTIONAL pro Tag: warmup:[{name,seconds}] und cooldown:[{name,seconds}]. Rein zeitbasiert (ganze seconds 15-180), max 8 Eintraege je Block. Freie Namen mit 1-80 Zeichen sind erlaubt. warmup_uebungen und cooldown_uebungen sind nur Vorschlaege, keine Pflichtliste.";
 function wucdSan(arr){
  if(!Array.isArray(arr))return [];
  var out=[];
  arr.forEach(function(it){
-  if(!it||!it.name||!WUCD_SET[String(it.name)])return;
+  if(!it||typeof it.name!=="string"||!it.name.trim()||it.name.length>80)return;
   var sec=Math.round(+it.seconds||45);if(sec<15)sec=15;if(sec>180)sec=180;
   out.push({name:String(it.name),sec:sec});
  });
@@ -48,15 +48,21 @@ function endWucd(){
  if(wucdReturnFocus&&document.contains(wucdReturnFocus))wucdReturnFocus.focus();wucdReturnFocus=null;
 }
 function renderWucd(){
- var it=wucdList[wucdIdx],nx=wucdList[wucdIdx+1];
- var h='<button class="iconbtn" id="wucdclose" aria-label="Beenden">'+icon("close")+'</button>';
- h+='<div class="wuk">'+(wucdKind==="wu"?"Warm-up":"Cool-down")+'</div>';
- h+='<div class="wup">'+(wucdIdx+1)+' / '+wucdList.length+'</div>';
- h+='<div class="wun">'+esc(it.name)+'</div>';
- h+='<div class="wut" id="wut">'+fmtTime(it.sec)+'</div>';
- h+='<div class="wunext">'+(nx?"Danach: "+esc(nx.name):"Letzte \u00dcbung")+'</div>';
- h+='<div class="wurow"><button class="smallbtn" id="wucdplus">'+icon("plus")+' 15 s</button><button class="smallbtn go" id="wucdskip">Weiter '+icon("chevron-right")+'</button></div>';
- var el=document.getElementById("wucd");el.innerHTML=h;el.classList.add("open");updateSurfaceIsolation();focusSurface(el,"#wucdclose");
+ var el=document.getElementById("wucd"),it=wucdList[wucdIdx],nx=wucdList[wucdIdx+1];
+ var opening=!el.classList.contains("open");
+ if(opening){
+  el.innerHTML='<button class="iconbtn" id="wucdclose" aria-label="Beenden">'+icon("close")+'</button>'+
+   '<div class="wuk">'+(wucdKind==="wu"?"Warm-up":"Cool-down")+'</div>'+
+   '<div class="wup"></div><div class="wun" role="status" aria-atomic="true"></div>'+
+   '<div class="wut" id="wut"></div><div class="wunext"></div>'+
+   '<div class="wurow"><button class="smallbtn" id="wucdplus">'+icon("plus")+' 15 s</button><button class="smallbtn go" id="wucdskip">Weiter '+icon("chevron-right")+'</button></div>';
+  el.classList.add("open");updateSurfaceIsolation();
+ }
+ el.querySelector(".wup").textContent=(wucdIdx+1)+" / "+wucdList.length;
+ el.querySelector(".wun").textContent=it.name;
+ el.querySelector("#wut").textContent=fmtTime(it.sec);
+ el.querySelector(".wunext").textContent=nx?"Danach: "+nx.name:"Letzte Übung";
+ if(opening)focusSurface(el,"#wucdskip");
 }
 document.getElementById("wucd").addEventListener("click",function(e){
  var b=e.target.closest("button");if(!b)return;

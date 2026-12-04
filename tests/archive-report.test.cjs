@@ -74,6 +74,7 @@ function loadReportContext() {
       .replace(/>/g, '&gt;'),
     attr: value => String(value == null ? '' : value).replace(/"/g, '&quot;'),
     icon: name => `[${name}]`,
+    appNavHtml: section => `<nav data-section="${section}"></nav>`,
     fmtSeconds: value => `${value} Sek`,
     setsForExercise: exercise => exercise.sets == null ? 1 : exercise.sets,
     dDate: value => `Datum-${value}`,
@@ -101,13 +102,18 @@ function loadReportContext() {
   };
   context.PROG = () => context.S.programs[context.S.active];
   vm.createContext(context);
+  context.attr = context.attr || (value => String(value));
+  for (const name of ['activity-history','activity-view']) {
+    vm.runInContext(fs.readFileSync(new URL('../src/app/'+name+'.js', `file://${__filename}`), 'utf8'), context);
+  }
+  vm.runInContext(fs.readFileSync(new URL('../src/app/page-layout.js', `file://${__filename}`), 'utf8'), context);
   vm.runInContext(html.slice(reportStart, reportEnd), context);
   return { context, report, protocol };
 }
 
 test('buildReport resolves an archived program and its own store instead of active aliases', () => {
   const { context, report, protocol } = loadReportContext();
-  context.buildReport('archive');
+  report.innerHTML = context.buildReport('archive', '', true);
 
   assert.match(report.innerHTML, /Archivblock/);
   assert.match(report.innerHTML, /Archiv-Kniebeuge/);
@@ -137,7 +143,7 @@ test('reportDetailedProtocol uses the supplied logs and history for arbitrary pr
   const protocol = context.reportDetailedProtocol(program, logs, history);
 
   assert.match(protocol, /Fremde Kniebeuge/);
-  assert.match(protocol, /5×70/);
+  assert.match(protocol, /5 × 70 kg/);
   assert.match(protocol, /Datum-4242/);
   assert.doesNotMatch(protocol, /999/);
 });
@@ -179,7 +185,7 @@ test('uses the loaded alias canonicalization for comparisons across blocks', () 
       : name
   );
 
-  context.buildReport('current');
+  report.innerHTML = context.buildReport('current', '', true);
   assert.match(report.innerHTML, /Vorblock: 82,5 kg/);
 });
 
@@ -213,7 +219,7 @@ test('same-name parent metrics remain separated by weight, seconds and weighted 
   assert.equal(metrics['Carry|seconds'].latest, 30);
   assert.equal(metrics['Carry|weighted_seconds'].latest, null);
   assert.equal(metrics['Carry|weighted_seconds'].performances[0].sets[0].weight, 20);
-  context.buildReport('current');
+  report.innerHTML = context.buildReport('current', '', true);
   assert.match(report.innerHTML, /Vorblock: 82,5 kg/);
   assert.match(report.innerHTML, /Vorblock: 60 Sek · 20 kg/);
   assert.match(report.innerHTML, /Vorblock: 30 Sek/);

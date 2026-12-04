@@ -105,7 +105,7 @@ test('REG-31/P0: normale App am iPhone-17-Pro-Profil – Touch, Ränder, Offline
     if (!sessionStorage.getItem('qa-iphone-seeded')) {
       localStorage.setItem('cali-plan-v3', JSON.stringify(state));
       localStorage.setItem('training-theme-v1', 'dark');
-      localStorage.setItem('satzkraft-design-update-v1', '1');
+      localStorage.setItem('satzkraft-berlin-neon-uebernahme-v1', '1');
       localStorage.setItem('satzkraft-backup-meta-v1', JSON.stringify({ snoozeUntil: Date.now() + 86400000 }));
       // Simulates the user's previously active test mode, with distinct data.
       localStorage.setItem('satzkraft-device-test-mode-v1', '1');
@@ -218,7 +218,7 @@ test('REG-31/P0: normale App am iPhone-17-Pro-Profil – Touch, Ränder, Offline
   await page.screenshot({ path: path.join(evidenceDir, 'iphone17-normal-app-v0.38.0.png'), scale: 'css' });
   await tap(page, page.locator('#settingsbtn'), reserved);
   const download = page.waitForEvent('download');
-  await tap(page, page.getByRole('button', { name: 'Vollständiges Backup herunterladen', exact: true }), reserved);
+  await tap(page, page.getByRole('button', { name: 'Vollständiges Backup sichern', exact: true }), reserved);
   const file = await download;
   const backupText = fs.readFileSync(await file.path(), 'utf8');
   const backup = JSON.parse(backupText);

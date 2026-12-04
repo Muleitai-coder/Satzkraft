@@ -19,6 +19,7 @@ function serviceWorkerContext(options = {}) {
     },
     addAll: async () => {},
     put: async (request, response) => {
+      if(options.putError)throw new Error("Cache voll");
       puts.push({ request, response });
     }
   };
@@ -125,3 +126,15 @@ test('intercepts only the app shell as navigation', () => {
   });
   assert.equal(unrelated, false);
 });
+
+for (const mode of ['navigate','same-origin']) {
+  test('Liefert die aktuelle Netzantwort bei vollem Offlinecache: '+mode, async () => {
+    const harness = serviceWorkerContext({ cacheHit:false, putError:true });
+    let response;
+    harness.handlers.fetch({
+      request:{ method:'GET', url:'https://satzkraft.example/index.html', mode },
+      respondWith:result => { response=result; }, waitUntil() {}
+    });
+    assert.equal(await (await response).text(),'network');
+  });
+}

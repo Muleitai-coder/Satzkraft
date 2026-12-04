@@ -4,12 +4,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0b0d">
+<meta name="theme-color" content="#111114">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Satzkraft">
-<title>Satzkraft</title>
+<title>Satzkraft · Berlin Neon</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png">
 {{STYLES}}
 {{THEME}}
 
@@ -17,11 +22,11 @@
 </head>
 <body>
 <div id="windowNotice" hidden role="dialog" aria-modal="true" aria-labelledby="windowNoticeTitle" tabindex="-1"></div>
-<div id="app"></div>
-<div id="bar"></div>
+<main id="app"></main>
+<div id="bar" role="region" aria-label="Trainingssteuerung"></div>
 <div id="report" class="overlay" role="dialog" aria-modal="true" aria-labelledby="reporttitle" tabindex="-1"></div>
 <div id="protocol" class="overlay" role="dialog" aria-modal="true" aria-labelledby="protocoltitle" tabindex="-1"></div>
-<div id="lib" role="dialog" aria-modal="true" aria-label="Programme und Programmeditor" tabindex="-1"></div>
+<div id="lib" role="main" tabindex="-1"></div>
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modaltitle" tabindex="-1"></div>
 <div id="wucd" role="dialog" aria-modal="true" aria-label="Trainings-Timer" tabindex="-1"></div>
 <script src="js/progression.js"></script>

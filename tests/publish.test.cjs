@@ -9,6 +9,20 @@ const output = path.join(root, 'dist');
 const netlifyConfig = fs.readFileSync(path.join(root, 'netlify.toml'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const expected = [
+  'apple-touch-icon-180.png',
+  'brand/logo-horizontal-acid.svg',
+  'brand/logo-horizontal-paper.svg',
+  'brand/logo-horizontal.svg',
+  'brand/symbol-acid.svg',
+  'brand/symbol-paper.svg',
+  'brand/symbol-small-acid.svg',
+  'brand/symbol-small-paper.svg',
+  'brand/symbol-small.svg',
+  'brand/symbol.svg',
+  'favicon-16.png',
+  'favicon-32.png',
+  'favicon.ico',
+  'favicon.svg',
   'fonts/OFL-Hanken-Grotesk.txt',
   'fonts/hanken-grotesk-latin.woff2',
   'fonts/hanken-grotesk-pdf.ttf',
@@ -38,7 +52,7 @@ function filesBelow(directory, prefix = '') {
 test('creates a minimal Netlify publish directory without repository internals', () => {
   execFileSync(process.execPath, ['scripts/prepare-netlify.mjs'], { cwd: root });
   assert.deepEqual(filesBelow(output).sort(), expected);
-  for (const excluded of ['README.md', 'BRIEFING-CODEX.md', 'docs', 'tests', 'test-programme', 'package.json', 'netlify']) {
+  for (const excluded of ['README.md', 'BRIEFING-CODEX.md', 'docs', 'tests', 'test-programme', 'package.json', 'netlify', 'qa']) {
     assert.equal(fs.existsSync(path.join(output, excluded)), false, `${excluded} darf nicht veröffentlicht werden`);
   }
   for (const relative of expected) {

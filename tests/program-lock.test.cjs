@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(new URL('../index.html', `file://${__filename}`), 'utf8');
 const start = html.indexOf('function programWriteLocked');
-const end = html.indexOf('function renderLib', start);
+const end = html.indexOf('function showProgramMenu', start);
 assert.ok(start >= 0 && end > start, 'Programm-Schreibschutz wurde nicht gefunden');
 
 function loadItemContext(workout) {

@@ -171,6 +171,32 @@ test('computes block completion live for units without a frozen completion state
   assert.equal(context.programBlockComplete(program, incompleteWeightedSet), false);
 });
 
+test('counts outstanding sets in plan order before the selected day', () => {
+  const context = appContext();
+  const program = blockProgram();
+  const [squat, row, push] = program.days[0].ex;
+  row.untilWeek = 1;
+  push.fromWeek = 3;
+  program.days.push({ key: 'B', wd: 'Mittwoch', ex: [{ ...squat, id: 'later-day', fromWeek: 3 }] });
+  const logs = {
+    '1|A|squat': { sets: [{ reps: '7', weight: '80' }] },
+    '3|A|squat': { sets: [{ reps: '7', weight: '' }] }
+  };
+  const history = [{ week: 2, day: 'A', complete: true }];
+  const removedEx = { w1_A: ['row'] };
+  context.S = { active: 'basis', programs: { basis: program }, logs, history, removedEx, week: 3, day: 'B' };
+  context.weekLayout = () => program.days;
+  const before = JSON.stringify(context.S);
+  const pending = Array.from(context.skippedBeforeSelection(), unit => [unit.week, unit.day.key, unit.openSets]);
+  assert.deepEqual(pending, [[1, 'A', 1], [3, 'A', 2]]);
+  assert.equal(JSON.stringify(context.S), before);
+
+  logs['1|A|squat'].sets.push({ reps: '7', weight: '80' });
+  logs['3|A|squat'].sets[0].weight = '70';
+  logs['3|A|push'] = { sets: [{ reps: '10' }] };
+  assert.deepEqual(Array.from(context.skippedBeforeSelection()), []);
+});
+
 test('keeps regularly completed units complete after later plan additions', () => {
   const context = appContext();
   const program = blockProgram();
@@ -262,6 +288,11 @@ test('creates incrementing follow-up names and never truncates the block suffix'
   const longName = context.followupBlockName('Ein außergewöhnlich langes Kraftprogramm', {});
   assert.equal(longName.length <= 30, true);
   assert.match(longName, / · Block 2$/);
+  assert.equal(context.followupBlockName('UI-Prüfung · Mehrwöchiger Aufbau im Studio', {}), 'UI-Prüfung · Block 2');
+  const word = 'Kraftausdauertrainingsprogramm';
+  const wordName = context.programNameWithSuffix(word, ' · Block 2');
+  assert.match(wordName, /… · Block 2$/);
+  assert.equal(wordName.length, 30);
   assert.equal(context.programNameWithSuffix('Sehr langer Basisname', ' · Block 12').endsWith(' · Block 12'), true);
 });
 
@@ -302,14 +333,16 @@ test('follow-up blocks keep only exercises active at the end of the block', () =
   assert.equal(next.days[0].ex[0].prevId, undefined);
 });
 
-test('activates a fresh follow-up block while archiving the source with all progress intact', () => {
+test('activates a fresh follow-up using its stored key while preserving legacy metadata and progress', () => {
   const context = appContext();
   const source = blockProgram();
+  source.id = "legacy-internal-id";
   const sourceStore = {
-    tg: {}, barw: {}, notes: {}, logs: completeLogs(source),
+    tg: {}, barw: {}, notes: {}, logs: completeLogs(source), timeDrafts: {},
     history: [{ week: 1, day: 'A', complete: true, start: 1, dur: 100 }],
     workout: null, week: 3, day: 'A', blockCelebrated: true
   };
+  sourceStore.pendingReplacements=[];sourceStore.removedEx={};
   const sourceStoreSnapshot = JSON.stringify(sourceStore);
   const state = {
     active: 'basis',
@@ -319,15 +352,18 @@ test('activates a fresh follow-up block while archiving the source with all prog
     barw: sourceStore.barw,
     notes: sourceStore.notes,
     logs: sourceStore.logs,
+    timeDrafts: sourceStore.timeDrafts,
     history: sourceStore.history,
     workout: null,
     week: 3,
     day: 'A',
-    blockCelebrated: true
+    blockCelebrated: true, pendingReplacements:sourceStore.pendingReplacements, removedEx:sourceStore.removedEx
   };
+  Object.assign(context,{SET_REP_MAX:9999,SET_WEIGHT_MAX:2000,SET_TIME_MAX_SECONDS:5999});
   context.S = state;
   context.programWriteLocked = () => false;
-  context.buildFollowupProgram = () => {
+  context.buildFollowupProgram = canonicalSource => {
+    assert.equal(canonicalSource.id, "basis");
     const next = JSON.parse(JSON.stringify(source));
     next.id = 'block2';
     next.name = 'Kraftbasis · Block 2';
@@ -346,10 +382,17 @@ test('activates a fresh follow-up block while archiving the source with all prog
   context.save = context.flushSave = context.renderView = context.renderBar = context.renderLib = context.closeLib = () => {};
   context.showModal = () => {};
 
+  context.flushSave=()=>false;
+  assert.equal(context.createFollowupBlock('basis'),null);
+  assert.equal(state.active,'basis');
+  assert.equal(state.programs.basis.archived,undefined);
+  assert.equal(state.programs.block2,undefined);
+  context.flushSave=()=>true;
   context.createFollowupBlock('basis');
 
   assert.equal(state.programs.basis.archived, true);
-  assert.equal(JSON.stringify(state.store.basis), sourceStoreSnapshot);
+  assert.equal(state.programs.basis.id, "legacy-internal-id");
+  assert.deepEqual(JSON.parse(JSON.stringify(state.store.basis)), JSON.parse(sourceStoreSnapshot));
   assert.equal(state.store.basis.logs['2|A|squat'].sets[0].weight, '82.5');
   assert.equal(state.programs.block2.parent, 'basis');
   assert.equal(state.store.block2.history.length, 0);
@@ -434,7 +477,7 @@ test('separates archived programs, exposes read-only actions and blocks stale ac
   const other = Object.assign({}, blockProgram(), { id: 'other', name: 'Noch offen' });
   const archived = Object.assign({}, blockProgram(), { id: 'old', name: 'Alter Block', archived: true });
   const activeStore = { logs: completeLogs(active), history: [], tg: {}, barw: {}, notes: {}, workout: null, week: 1, day: 'A', blockCelebrated: false };
-  const library = { innerHTML: '', classList: { contains: () => true } };
+  const library = { innerHTML: '', classList: { contains: () => true },querySelectorAll:()=>[] };
   context.S = {
     active: 'basis', programs: { basis: active, other, old: archived },
     store: { basis: activeStore, other: { logs: {} }, old: { logs: completeLogs(archived) } },
@@ -444,27 +487,26 @@ test('separates archived programs, exposes read-only actions and blocks stale ac
   context.document = { getElementById: id => id === 'lib' ? library : null };
   context.programWriteLocked = () => false;
   context.PROGRAM_LIBRARY = [];
+  context.planCollection='own';context.planSectionsOpen={templates:false,archive:false};
   context.backupReminderHtml = context.icon = () => '';
   context.backupStatusText = () => 'Keine Sicherung';
   context.esc = context.attr = value => String(value == null ? '' : value);
 
   context.renderLib();
-  assert.match(library.innerHTML, /Weitere Programme \(1\)/);
-  assert.match(library.innerHTML, /Archiv \(1\)/);
+  assert.match(library.innerHTML, /Meine Pläne <span class="plan-count">· 2/);
+  assert.match(library.innerHTML, /Archiv <span class="plan-count">· 1/);
 
   const archivedCard = context.programItemHtml('old', archived);
-  assert.match(archivedCard, /Auswertung ansehen/);
-  assert.match(archivedCard, /Aus dem Archiv holen/);
+  assert.match(archivedCard, /data-report-program="old">Auswertung/);
+  assert.match(archivedCard, /data-unarchive="old"[^>]*>Zu meinen Plänen/);
   assert.doesNotMatch(archivedCard, /data-sel=/);
   assert.doesNotMatch(archivedCard, /data-edit=/);
 
   const activeCard = context.programItemHtml('basis', active);
   assert.match(activeCard, /Abgeschlossen/);
   assert.doesNotMatch(activeCard, /Absolviert/);
-  const programNameEnd = activeCard.indexOf('</div>', activeCard.indexOf('class="pn"'));
-  const programActionsStart = activeCard.indexOf('class="progactions"');
-  const secondaryMeta = activeCard.slice(programNameEnd, programActionsStart);
-  assert.match(secondaryMeta, /class="chip">1 Tag<\/span><span class="chip">3 Wochen<\/span>/);
+  const secondaryMeta = activeCard.split('class="plan-card-meta">')[1].split('</div>')[0];
+  assert.match(secondaryMeta, /1 Tag · 3 Wochen/);
   assert.match(secondaryMeta, /Abgeschlossen/);
   assert.doesNotMatch(activeCard, /programdate|16\.07\.2026/, 'Datum steht jetzt im Editor statt auf der Karte');
   assert.match(html, /'Erstellt am '\+edCreated/, 'der Editor zeigt das Erstelldatum');
@@ -473,13 +515,13 @@ test('separates archived programs, exposes read-only actions and blocks stale ac
   const legacyCard = context.programItemHtml('other', other);
   assert.doesNotMatch(legacyCard, /Invalid Date|01\.01\.1970/);
 
-  const programMetaCss = html.match(/\.progitem \.pm\{([^}]*)\}/);
+  const programMetaCss = html.match(/\.plan-card-meta\{([^}]*)\}/);
   assert.ok(programMetaCss, 'Metazeile der Programmkarte fehlt');
   assert.match(programMetaCss[1], /display:flex/);
   assert.equal(context.setActive('old'), false);
   assert.equal(context.S.active, 'basis');
   assert.match(functionSource('openProgramEditor'), /archived/);
-  assert.match(html, /data-archive=/);
+  assert.match(functionSource('showProgramMenu'), /showPlanMove/);
   assert.match(html, /data-unarchive=/);
   assert.match(html, /function archiveProgram\(/);
   assert.match(html, /function unarchiveProgram\(/);

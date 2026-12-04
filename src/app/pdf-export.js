@@ -18,23 +18,27 @@ function loadPdfResources(){
  ]).catch(function(error){pdfResourcesPromise=null;throw error;});
  return pdfResourcesPromise;
 }
+function reportPdfPalette(){
+ var style=getComputedStyle(document.documentElement),palette={};
+ ["ink","muted","accent"].forEach(function(role){var value=style.getPropertyValue("--pdf-"+role).trim();palette[role]=[1,3,5].map(function(offset){return parseInt(value.slice(offset,offset+2),16);});});
+ return palette;
+}
 function pdfSurfaceContent(surfaceId){
  var surface=document.getElementById(surfaceId),protocol=surfaceId==="protocol";
  if(!surface||!surface.classList.contains("open"))throw new Error("Auswertung ist nicht geöffnet");
+ if(!protocol){surface=document.createElement("div");surface.innerHTML=buildReport(reportProgramId,reportReturnView,true);}
  function text(node,selector){var found=selector?node.querySelector(selector):node;return found?found.textContent.trim():"";}
- var style=getComputedStyle(document.documentElement),palette={};
- ["ink","muted","accent"].forEach(function(role){var value=style.getPropertyValue("--pdf-"+role).trim();palette[role]=[1,3,5].map(function(offset){return parseInt(value.slice(offset,offset+2),16);});});
- var content={palette:palette,title:text(surface,"h1"),kind:protocol?"Trainingsprotokoll":"Auswertung",subtitle:text(surface,".rstand"),blocks:[]};
+ var content={palette:reportPdfPalette(),title:text(surface,".report-scope h2")||text(surface,"h1"),kind:protocol?"Trainingsprotokoll":"Auswertung",subtitle:text(surface,".report-scope p")||text(surface,".rstand"),blocks:[]};
  if(protocol){
   Array.prototype.forEach.call(surface.querySelectorAll(".rwk,.rd3,.rtbl,.rempty"),function(node){
    if(node.matches(".rtbl")){
     Array.prototype.forEach.call(node.querySelectorAll("tbody tr"),function(row){
      var cells=row.querySelectorAll("td"),name=cells[0].cloneNode(true);
      Array.prototype.forEach.call(name.querySelectorAll(".rprotocolnote"),function(note){note.remove();});
-     var notes=Array.prototype.map.call(cells[0].querySelectorAll(".rprotocolnote"),function(note){return text(note);});
+     var notes=Array.prototype.map.call(cells[0].querySelectorAll(".rprotocolnote"),function(note){var label=text(note,".rprotocolnotelabel"),body=text(note,".rprotocolnotebody");return label?label+" "+body:text(note);});
      content.blocks.push({heading:text(name),lines:["Sätze: "+text(cells[1]),"Volumen: "+text(cells[2])].concat(notes)});
     });
-   }else content.blocks.push({heading:text(node),section:true,lines:[]});
+   }else content.blocks.push({heading:text(node),section:true,level:node.matches(".rwk")?"week":"day",lines:[]});
   });
  }else{
   Array.prototype.forEach.call(surface.querySelectorAll(".rmetric"),function(node){content.blocks.push({heading:text(node,".rlab")+": "+text(node,".rval"),lines:[text(node,".rsub")]});});
@@ -65,22 +69,38 @@ async function savePdfFile(name,buffer){
  // Safari may read the URL after the click returns. Do not revoke immediately.
  setTimeout(function(){URL.revokeObjectURL(url);},60000);
 }
-async function openPdfExport(surfaceId){
- var button=document.getElementById(surfaceId==="protocol"?"protprint":"reprint");
+async function preparePdfExport(button,capture,print){
  if(button&&button.disabled)return;
  if(button)button.disabled=true;
  try{
-  var content=pdfSurfaceContent(surfaceId),resources=await loadPdfResources();
-  var buffer=createReportPdf(resources[0],resources[1],content),name=pdfFileName(content.title,content.kind);
-  var actions=[
-   {label:"PDF sichern",cls:"primary",action:async function(){
-    try{await savePdfFile(name,buffer);}catch(error){if(error.name!=="AbortError")showModal("PDF nicht gesichert","Die Dateifreigabe wurde nicht abgeschlossen. Du kannst den Export erneut öffnen und die Datei sichern.",[{label:"OK",action:null}]);}
-   }},
-  ];
-  if(!window.SatzkraftFiles)actions.push({label:"Drucken",action:function(){if(surfaceId==="protocol")printProtocol();else printReport();}});
+  var generate=capture(),resources=await loadPdfResources(),file=generate(resources[0],resources[1]);
+  var actions=[{label:"PDF sichern",cls:"primary",action:async function(){
+   try{await savePdfFile(file.name,file.buffer);}catch(error){
+    if(error.name!=="AbortError")showModal("PDF nicht gesichert","Die Dateifreigabe wurde nicht abgeschlossen. Du kannst den Export erneut öffnen und die Datei sichern.",[{label:"OK",action:null}],button);
+   }
+  }}];
+  if(print&&!window.SatzkraftFiles)actions.push({label:"Drucken",action:print});
   actions.push({label:"Schließen",action:null});
-  showModal("PDF bereit","Die PDF wurde auf deinem Gerät erstellt. Wähle im Teilen-Menü „In Dateien sichern“ oder speichere den Download.",actions);
+  showModal("PDF bereit","Die PDF wurde auf deinem Gerät erstellt. Wähle im Teilen-Menü „In Dateien sichern“ oder speichere den Download.",actions,button);
  }catch(error){
-  showModal("PDF konnte nicht erstellt werden","Bitte öffne die Auswertung erneut und versuche es noch einmal. Falls die App-Dateien fehlen, öffne Satzkraft einmal mit Internetverbindung.",[{label:"OK",action:null}]);
+  showModal("PDF konnte nicht erstellt werden","Bitte öffne die Auswertung erneut und versuche es noch einmal. Falls die App-Dateien fehlen, öffne Satzkraft einmal mit Internetverbindung.",[{label:"OK",action:null}],button);
  }finally{if(button)button.disabled=false;}
+}
+function openPdfExport(surfaceId){
+ var button=document.getElementById(surfaceId==="protocol"?"protprint":"reprint");
+ return preparePdfExport(button,function(){
+  var content=pdfSurfaceContent(surfaceId);
+  return function(Pdf,font){return {name:pdfFileName(content.title,content.kind),buffer:createReportPdf(Pdf,font,content)};};
+ },surfaceId==="protocol"?printProtocol:printReport);
+}
+var activityPdfPending=null;
+function openActivityProtocolPdf(payload,trigger){
+ if(activityPdfPending)return activityPdfPending;
+ activityPdfPending=preparePdfExport(trigger,function(){
+  var period=payload.scope.startDate||"Gesamt";
+  if(payload.scope.endDate&&payload.scope.endDate!==period)period+="_"+payload.scope.endDate;
+  var palette=reportPdfPalette();
+  return function(Pdf,font){return {name:pdfFileName("Trainingsprotokoll",period),buffer:createActivityProtocolPdf(Pdf,font,payload,palette)};};
+ }).finally(function(){activityPdfPending=null;});
+ return activityPdfPending;
 }
